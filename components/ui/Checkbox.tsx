@@ -1,0 +1,90 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect } from 'react';
+import { StyleSheet, TouchableOpacity } from 'react-native';
+import Animated, {
+    interpolate,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
+} from 'react-native-reanimated';
+import { Colors } from '../../constants/Colors';
+import { haptics } from '../../utils/haptics';
+
+interface CheckboxProps {
+    checked: boolean;
+    onToggle: () => void;
+    color?: string;
+    size?: number;
+}
+
+export function Checkbox({
+    checked,
+    onToggle,
+    color = Colors.light.tint,
+    size = 24,
+}: CheckboxProps) {
+    const progress = useSharedValue(checked ? 1 : 0);
+
+    useEffect(() => {
+        progress.value = withSpring(checked ? 1 : 0, {
+            damping: 15,
+            stiffness: 150,
+        });
+    }, [checked]);
+
+    const animatedContainerStyle = useAnimatedStyle(() => {
+        const backgroundColor = interpolate(
+            progress.value,
+            [0, 1],
+            [0, 1]
+        );
+
+        return {
+            backgroundColor: backgroundColor === 1 ? color : 'transparent',
+            borderColor: color,
+        };
+    });
+
+    const animatedCheckStyle = useAnimatedStyle(() => {
+        const scale = interpolate(progress.value, [0, 0.5, 1], [0, 1.2, 1]);
+        const opacity = interpolate(progress.value, [0, 0.5, 1], [0, 1, 1]);
+
+        return {
+            transform: [{ scale }],
+            opacity,
+        };
+    });
+
+    const handlePress = () => {
+        haptics.light();
+        onToggle();
+    };
+
+    return (
+        <TouchableOpacity onPress={handlePress} activeOpacity={0.7}>
+            <Animated.View
+                style={[
+                    styles.container,
+                    {
+                        width: size,
+                        height: size,
+                        borderRadius: size / 2,
+                    },
+                    animatedContainerStyle,
+                ]}
+            >
+                <Animated.View style={animatedCheckStyle}>
+                    <Ionicons name="checkmark" size={size * 0.7} color="#FFFFFF" />
+                </Animated.View>
+            </Animated.View>
+        </TouchableOpacity>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+});

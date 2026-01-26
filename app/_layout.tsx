@@ -1,24 +1,83 @@
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { ConvexAuthProvider } from '@convex-dev/auth/react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { ConvexReactClient, useConvexAuth } from 'convex/react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
+  unsavedChangesWarning: false,
+});
 
-export const unstable_settings = {
-  anchor: '(tabs)',
+// AsyncStorage adapter for ConvexAuthProvider
+const asyncStorageAdapter = {
+  getItem: AsyncStorage.getItem,
+  setItem: AsyncStorage.setItem,
+  removeItem: AsyncStorage.removeItem,
 };
+
+function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
+  const router = useRouter();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const inAuthGroup = segments[0] === 'auth';
+
+    console.log('🔐 Route Check:', { isAuthenticated, inAuthGroup, segments });
+
+    if (!isAuthenticated && !inAuthGroup) {
+      // Redirect to sign-in if not authenticated and not already on auth screen
+      router.replace('/auth/signin');
+    } else if (isAuthenticated && inAuthGroup) {
+      // Redirect to home if authenticated but on auth screen
+      router.replace('/');
+    }
+  }, [isAuthenticated, isLoading, segments]);
+}
+
+function InitialLayout() {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+
+  // Debug logging
+  console.log('🔐 Auth State:', { isLoading, isAuthenticated });
+
+  // Handle protected routes
+  useProtectedRoute(isAuthenticated, isLoading);
+
+  // Show loading spinner while auth state is being determined
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/signin" options={{ headerShown: false }} />
+      <Stack.Screen name="list/[id]" options={{ headerShown: true }} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <InitialLayout />
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </ConvexAuthProvider>
   );
 }
+
