@@ -1,3 +1,4 @@
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -7,22 +8,27 @@ import { haptics } from '../utils/haptics';
 import { Checkbox } from './ui/Checkbox';
 import { SwipeableRow, SwipeAction } from './ui/SwipeableRow';
 
+export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
+
 export interface Reminder {
     _id: string;
     title: string;
     notes?: string;
     dueAt?: number;
-    priority?: number;
+    priority?: PriorityLevel;
     isCompleted: boolean;
+    isRecurring?: boolean;
+    clientId?: string;
+    listId?: string;
     listColor?: string;
 }
 
 interface ReminderItemProps {
     reminder: Reminder;
-    onToggleComplete: (id: string, currentStatus: boolean) => void;
-    onPress: (id: string) => void;
+    onToggleComplete: (reminder: Reminder) => void;
+    onPress: (reminder: Reminder) => void;
     onDelete: (id: string) => void;
-    onTogglePriority: (id: string, currentPriority: number) => void;
+    onTogglePriority: (id: string, newPriority: PriorityLevel) => void;
 }
 
 export function ReminderItem({
@@ -32,13 +38,17 @@ export function ReminderItem({
     onDelete,
     onTogglePriority,
 }: ReminderItemProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+
     const handlePress = () => {
         haptics.light();
-        onPress(reminder._id);
+        onPress(reminder);
     };
 
     const handleToggleComplete = () => {
-        onToggleComplete(reminder._id, reminder.isCompleted);
+        haptics.light();
+        onToggleComplete(reminder);
     };
 
     const handleDelete = () => {
@@ -48,9 +58,11 @@ export function ReminderItem({
 
     const handleTogglePriority = () => {
         haptics.light();
-        const newPriority = reminder.priority && reminder.priority > 0 ? 0 : 3;
+        const newPriority: PriorityLevel = reminder.priority === 'high' || reminder.priority === 'urgent' ? 'low' : 'high';
         onTogglePriority(reminder._id, newPriority);
     };
+
+    const hasPriority = reminder.priority && reminder.priority !== 'low';
 
     const leftActions: SwipeAction[] = [
         {
@@ -58,7 +70,7 @@ export function ReminderItem({
             color: PriorityColors[3],
             icon: (
                 <Ionicons
-                    name={reminder.priority && reminder.priority > 0 ? 'flag' : 'flag-outline'}
+                    name={hasPriority ? 'flag' : 'flag-outline'}
                     size={24}
                     color="#FFFFFF"
                 />
@@ -70,7 +82,7 @@ export function ReminderItem({
     const rightActions: SwipeAction[] = [
         {
             label: 'Delete',
-            color: Colors.light.destructive,
+            color: colors.destructive,
             icon: <Ionicons name="trash-outline" size={24} color="#FFFFFF" />,
             onPress: handleDelete,
         },
@@ -81,7 +93,7 @@ export function ReminderItem({
     return (
         <SwipeableRow leftActions={leftActions} rightActions={rightActions}>
             <TouchableOpacity
-                style={styles.container}
+                style={[styles.container, { backgroundColor: colors.cardBackground }]}
                 onPress={handlePress}
                 activeOpacity={0.7}
             >
@@ -89,7 +101,7 @@ export function ReminderItem({
                     <Checkbox
                         checked={reminder.isCompleted}
                         onToggle={handleToggleComplete}
-                        color={reminder.listColor || Colors.light.tint}
+                        color={reminder.listColor || colors.tint}
                     />
                 </View>
 
@@ -97,7 +109,8 @@ export function ReminderItem({
                     <Text
                         style={[
                             styles.title,
-                            reminder.isCompleted && styles.titleCompleted,
+                            { color: colors.text },
+                            reminder.isCompleted && [styles.titleCompleted, { color: colors.textSecondary }],
                         ]}
                         numberOfLines={1}
                     >
@@ -105,7 +118,7 @@ export function ReminderItem({
                     </Text>
 
                     {reminder.notes && (
-                        <Text style={styles.notes} numberOfLines={1}>
+                        <Text style={[styles.notes, { color: colors.textSecondary }]} numberOfLines={1}>
                             {reminder.notes}
                         </Text>
                     )}
@@ -114,7 +127,8 @@ export function ReminderItem({
                         <Text
                             style={[
                                 styles.dueDate,
-                                isOverdueReminder && styles.dueDateOverdue,
+                                { color: colors.textSecondary },
+                                isOverdueReminder && { color: colors.destructive },
                             ]}
                         >
                             {formatDate(reminder.dueAt)}
@@ -122,12 +136,12 @@ export function ReminderItem({
                     )}
                 </View>
 
-                {reminder.priority && reminder.priority > 0 && (
+                {hasPriority && (
                     <View style={styles.priorityContainer}>
                         <Ionicons
                             name="flag"
                             size={20}
-                            color={PriorityColors[reminder.priority as keyof typeof PriorityColors]}
+                            color={colors.tint}
                         />
                     </View>
                 )}
@@ -135,7 +149,7 @@ export function ReminderItem({
                 <Ionicons
                     name="chevron-forward"
                     size={20}
-                    color={Colors.light.textSecondary}
+                    color={colors.textSecondary}
                 />
             </TouchableOpacity>
         </SwipeableRow>
@@ -147,9 +161,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         padding: 12,
-        backgroundColor: Colors.light.cardBackground,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: Colors.light.separator,
     },
     checkboxContainer: {
         marginRight: 12,
@@ -159,24 +170,17 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 16,
-        color: Colors.light.text,
         marginBottom: 2,
     },
     titleCompleted: {
         textDecorationLine: 'line-through',
-        color: Colors.light.textSecondary,
     },
     notes: {
         fontSize: 14,
-        color: Colors.light.textSecondary,
         marginBottom: 2,
     },
     dueDate: {
         fontSize: 13,
-        color: Colors.light.textSecondary,
-    },
-    dueDateOverdue: {
-        color: Colors.light.destructive,
     },
     priorityContainer: {
         marginRight: 8,

@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import * as Crypto from 'expo-crypto';
 import { getTimezone } from '../utils/date';
 
 /**
@@ -15,7 +15,7 @@ export interface SyncMetadata {
  * Generate a unique client ID for a new entity
  */
 export function generateClientId(): string {
-    return uuidv4();
+    return Crypto.randomUUID();
 }
 
 /**

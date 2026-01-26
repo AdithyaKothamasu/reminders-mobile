@@ -7,12 +7,15 @@ import { createSyncMetadata, updateSyncMetadata } from '../lib/offline-sync';
  * Hook for managing reminders with offline-first sync
  */
 
+export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
+
 export interface CreateReminderInput {
     title: string;
     notes?: string;
     listId?: Id<'lists'>;
     dueAt?: number;
-    priority?: number;
+    priority?: PriorityLevel;
+    isRecurring?: boolean;
 }
 
 export interface UpdateReminderInput {
@@ -21,7 +24,7 @@ export interface UpdateReminderInput {
     notes?: string;
     listId?: Id<'lists'>;
     dueAt?: number;
-    priority?: number;
+    priority?: PriorityLevel;
     isCompleted?: boolean;
 }
 
@@ -45,7 +48,8 @@ export function useReminders(listId?: Id<'lists'>) {
             return await createMutation({
                 ...input,
                 ...metadata,
-                priority: input.priority ?? 0,
+                priority: input.priority ?? 'low',
+                isRecurring: input.isRecurring ?? false,
                 isCompleted: false,
             });
         },
@@ -67,14 +71,31 @@ export function useReminders(listId?: Id<'lists'>) {
         [updateMutation]
     );
 
-    // Toggle reminder completion
+    // Toggle reminder completion - needs to send full object as backend requires all fields
     const toggleCompletion = useCallback(
-        async (id: Id<'reminders'>, currentStatus: boolean) => {
+        async (id: Id<'reminders'>, currentReminder: {
+            title: string;
+            notes?: string;
+            dueAt?: number;
+            priority: PriorityLevel;
+            isRecurring: boolean;
+            listId?: Id<'lists'>;
+            isCompleted: boolean;
+            clientId: string;
+        }) => {
             const syncMetadata = updateSyncMetadata(id);
 
             return await updateMutation({
                 id,
-                isCompleted: !currentStatus,
+                title: currentReminder.title,
+                notes: currentReminder.notes,
+                dueAt: currentReminder.dueAt,
+                priority: currentReminder.priority,
+                isRecurring: currentReminder.isRecurring,
+                listId: currentReminder.listId,
+                isCompleted: !currentReminder.isCompleted,
+                completedAt: !currentReminder.isCompleted ? Date.now() : undefined,
+                clientId: currentReminder.clientId,
                 ...syncMetadata,
             });
         },
