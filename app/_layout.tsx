@@ -5,10 +5,11 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { ConvexReactClient, useConvexAuth } from 'convex/react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
+import { requestNotificationPermissions } from '../lib/notifications';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
   unsavedChangesWarning: false,
@@ -44,9 +45,23 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
 
 function InitialLayout() {
   const { isLoading, isAuthenticated } = useConvexAuth();
+  const notificationsInitialized = useRef(false);
 
   // Debug logging
   console.log('🔐 Auth State:', { isLoading, isAuthenticated });
+
+  // Initialize notifications once authenticated
+  useEffect(() => {
+    if (!isAuthenticated || notificationsInitialized.current) return;
+
+    async function initNotifications() {
+      const granted = await requestNotificationPermissions();
+      console.log('🔔 Notification permissions:', granted ? 'granted' : 'denied');
+      notificationsInitialized.current = true;
+    }
+
+    initNotifications();
+  }, [isAuthenticated]);
 
   // Handle protected routes
   useProtectedRoute(isAuthenticated, isLoading);

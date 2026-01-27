@@ -1,10 +1,15 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useCallback } from 'react';
 import { api, Id } from '../lib/api';
+import {
+    cancelReminderNotifications,
+    scheduleReminderNotification,
+} from '../lib/notifications';
 import { createSyncMetadata, updateSyncMetadata } from '../lib/offline-sync';
 
 /**
  * Hook for managing reminders with offline-first sync
+ * Includes local notification scheduling for offline-first notifications
  */
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
@@ -28,6 +33,20 @@ export interface UpdateReminderInput {
     isCompleted?: boolean;
 }
 
+/**
+ * Schedule a notification for a reminder if it has a future due date
+ */
+async function scheduleNotificationIfNeeded(
+    clientId: string,
+    title: string,
+    dueAt?: number,
+    notes?: string
+): Promise<void> {
+    if (dueAt && dueAt > Date.now()) {
+        await scheduleReminderNotification(clientId, title, new Date(dueAt), notes);
+    }
+}
+
 export function useReminders(listId?: Id<'lists'>) {
     // Query reminders
     const reminders = useQuery(
@@ -45,6 +64,16 @@ export function useReminders(listId?: Id<'lists'>) {
         async (input: CreateReminderInput) => {
             const metadata = createSyncMetadata();
 
+            // Schedule local notification if dueAt is set
+            if (input.dueAt) {
+                await scheduleNotificationIfNeeded(
+                    metadata.clientId,
+                    input.title,
+                    input.dueAt,
+                    input.notes
+                );
+            }
+
             return await createMutation({
                 ...input,
                 ...metadata,
@@ -58,9 +87,32 @@ export function useReminders(listId?: Id<'lists'>) {
 
     // Update an existing reminder
     const updateReminder = useCallback(
-        async (input: UpdateReminderInput) => {
+        async (input: UpdateReminderInput & { clientId?: string; title?: string }) => {
             const { id, ...updates } = input;
             const syncMetadata = updateSyncMetadata(id);
+
+            // Find the existing reminder to get clientId
+            const existingReminder = reminders?.find((r: any) => r._id === id);
+            const clientId = input.clientId || existingReminder?.clientId;
+
+            if (clientId) {
+                // Cancel existing notifications for this reminder
+                await cancelReminderNotifications(clientId);
+
+                // If dueAt is being updated and reminder is not completed, reschedule
+                const newDueAt = updates.dueAt;
+                const title = input.title || existingReminder?.title;
+                const isCompleted = updates.isCompleted ?? existingReminder?.isCompleted;
+
+                if (newDueAt && !isCompleted && title) {
+                    await scheduleNotificationIfNeeded(
+                        clientId,
+                        title,
+                        newDueAt,
+                        updates.notes ?? existingReminder?.notes
+                    );
+                }
+            }
 
             return await updateMutation({
                 id,
@@ -68,7 +120,7 @@ export function useReminders(listId?: Id<'lists'>) {
                 ...syncMetadata,
             });
         },
-        [updateMutation]
+        [updateMutation, reminders]
     );
 
     // Toggle reminder completion - needs to send full object as backend requires all fields
@@ -84,6 +136,21 @@ export function useReminders(listId?: Id<'lists'>) {
             clientId: string;
         }) => {
             const syncMetadata = updateSyncMetadata(id);
+            const willBeCompleted = !currentReminder.isCompleted;
+
+            // Handle notification based on completion state
+            if (willBeCompleted) {
+                // Completing: Cancel any scheduled notification
+                await cancelReminderNotifications(currentReminder.clientId);
+            } else if (currentReminder.dueAt) {
+                // Uncompleting: Reschedule notification if due date is in the future
+                await scheduleNotificationIfNeeded(
+                    currentReminder.clientId,
+                    currentReminder.title,
+                    currentReminder.dueAt,
+                    currentReminder.notes
+                );
+            }
 
             return await updateMutation({
                 id,
@@ -93,8 +160,8 @@ export function useReminders(listId?: Id<'lists'>) {
                 priority: currentReminder.priority,
                 isRecurring: currentReminder.isRecurring,
                 listId: currentReminder.listId,
-                isCompleted: !currentReminder.isCompleted,
-                completedAt: !currentReminder.isCompleted ? Date.now() : undefined,
+                isCompleted: willBeCompleted,
+                completedAt: willBeCompleted ? Date.now() : undefined,
                 clientId: currentReminder.clientId,
                 ...syncMetadata,
             });
@@ -104,10 +171,21 @@ export function useReminders(listId?: Id<'lists'>) {
 
     // Delete a reminder (soft delete)
     const deleteReminder = useCallback(
-        async (id: Id<'reminders'>) => {
+        async (id: Id<'reminders'>, clientId?: string) => {
+            // Cancel notifications if clientId is provided
+            if (clientId) {
+                await cancelReminderNotifications(clientId);
+            } else {
+                // Try to find the reminder to get its clientId
+                const reminder = reminders?.find((r: any) => r._id === id);
+                if (reminder?.clientId) {
+                    await cancelReminderNotifications(reminder.clientId);
+                }
+            }
+
             return await deleteMutation({ id });
         },
-        [deleteMutation]
+        [deleteMutation, reminders]
     );
 
     return {
