@@ -5,7 +5,19 @@ import { Platform } from 'react-native';
 
 /**
  * Notification management for reminders
+ * Includes interactive actions for Mark Complete and Snooze
  */
+
+// Notification action identifiers
+export const NOTIFICATION_ACTIONS = {
+    MARK_COMPLETE: 'mark_complete',
+    SNOOZE_5: 'snooze_5',
+    SNOOZE_15: 'snooze_15',
+    SNOOZE_60: 'snooze_60',
+} as const;
+
+// Category identifier for reminder notifications
+export const REMINDER_CATEGORY_ID = 'reminder';
 
 // Configure how notifications behave when app is foregrounded
 Notifications.setNotificationHandler({
@@ -15,6 +27,42 @@ Notifications.setNotificationHandler({
         shouldSetBadge: true,
     }),
 });
+
+/**
+ * Set up notification categories with interactive actions
+ */
+export async function setupNotificationCategories(): Promise<void> {
+    await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY_ID, [
+        {
+            identifier: NOTIFICATION_ACTIONS.MARK_COMPLETE,
+            buttonTitle: '✓ Complete',
+            options: {
+                opensAppToForeground: false,
+            },
+        },
+        {
+            identifier: NOTIFICATION_ACTIONS.SNOOZE_5,
+            buttonTitle: '5 min',
+            options: {
+                opensAppToForeground: false,
+            },
+        },
+        {
+            identifier: NOTIFICATION_ACTIONS.SNOOZE_15,
+            buttonTitle: '15 min',
+            options: {
+                opensAppToForeground: false,
+            },
+        },
+        {
+            identifier: NOTIFICATION_ACTIONS.SNOOZE_60,
+            buttonTitle: '1 hour',
+            options: {
+                opensAppToForeground: false,
+            },
+        },
+    ]);
+}
 
 /**
  * Request notification permissions
@@ -49,6 +97,9 @@ export async function requestNotificationPermissions(): Promise<boolean> {
         });
     }
 
+    // Set up notification categories for interactive actions
+    await setupNotificationCategories();
+
     return true;
 }
 
@@ -73,13 +124,15 @@ export async function getExpoPushToken(): Promise<string | null> {
 }
 
 /**
- * Schedule a local notification for a reminder
+ * Schedule a local notification for a reminder with interactive actions
  */
 export async function scheduleReminderNotification(
     reminderId: string,
     title: string,
     dueAt: Date,
-    notes?: string
+    notes?: string,
+    priority: 'low' | 'medium' | 'high' | 'urgent' = 'low',
+    isRecurring: boolean = false
 ): Promise<string | null> {
     try {
         const triggerTime = dueAt.getTime();
@@ -102,9 +155,13 @@ export async function scheduleReminderNotification(
                     title,
                     notes,
                     type: 'reminder',
+                    dueAt: triggerTime,
+                    priority,
+                    isRecurring,
                 },
                 sound: 'default',
                 badge: 1,
+                categoryIdentifier: REMINDER_CATEGORY_ID,
             },
             trigger: {
                 type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -115,6 +172,44 @@ export async function scheduleReminderNotification(
         return notificationId;
     } catch (error) {
         console.error('Error scheduling notification:', error);
+        return null;
+    }
+}
+
+/**
+ * Schedule a snooze notification
+ */
+export async function scheduleSnoozeNotification(
+    reminderId: string,
+    title: string,
+    snoozeMinutes: number,
+    notes?: string
+): Promise<string | null> {
+    try {
+        const notificationId = await Notifications.scheduleNotificationAsync({
+            content: {
+                title: 'Reminder (Snoozed)',
+                body: title,
+                data: {
+                    reminderId,
+                    title,
+                    notes,
+                    type: 'reminder',
+                    dueAt: Date.now() + snoozeMinutes * 60 * 1000,
+                },
+                sound: 'default',
+                badge: 1,
+                categoryIdentifier: REMINDER_CATEGORY_ID,
+            },
+            trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+                seconds: snoozeMinutes * 60,
+            },
+        });
+
+        return notificationId;
+    } catch (error) {
+        console.error('Error scheduling snooze notification:', error);
         return null;
     }
 }
@@ -171,3 +266,4 @@ export async function clearBadge(): Promise<void> {
 export async function getScheduledNotifications(): Promise<Notifications.NotificationRequest[]> {
     return await Notifications.getAllScheduledNotificationsAsync();
 }
+

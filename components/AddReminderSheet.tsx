@@ -8,6 +8,7 @@ import {
     Platform,
     ScrollView,
     StyleSheet,
+    Switch,
     Text,
     TextInput,
     TouchableOpacity,
@@ -45,14 +46,59 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     const [title, setTitle] = useState('');
     const [notes, setNotes] = useState('');
     const [priority, setPriority] = useState<PriorityLevel>('low');
+
+    // Toggle states for enabling date/time
+    const [dateEnabled, setDateEnabled] = useState(false);
+    const [timeEnabled, setTimeEnabled] = useState(false);
+
+    // Actual date/time values
     const [dueDate, setDueDate] = useState<Date | null>(null);
     const [dueTime, setDueTime] = useState<Date | null>(null);
 
-    // Accordion state
+    // Accordion state (picker visibility)
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
 
+    const handleDateToggle = (value: boolean) => {
+        haptics.selection();
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setDateEnabled(value);
+
+        if (value) {
+            // Set default to today when enabled and open picker
+            setDueDate(new Date());
+            setShowDatePicker(true);
+            setShowTimePicker(false);
+        } else {
+            // Clear date when disabled
+            setDueDate(null);
+            setShowDatePicker(false);
+        }
+    };
+
+    const handleTimeToggle = (value: boolean) => {
+        haptics.selection();
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setTimeEnabled(value);
+
+        if (value) {
+            // Set default to current time when enabled and open picker
+            setDueTime(new Date());
+            setShowTimePicker(true);
+            setShowDatePicker(false);
+            // If time is enabled but date isn't, implicitly use today
+            if (!dateEnabled) {
+                setDueDate(new Date());
+            }
+        } else {
+            // Clear time when disabled
+            setDueTime(null);
+            setShowTimePicker(false);
+        }
+    };
+
     const toggleDatePicker = () => {
+        if (!dateEnabled) return;
         haptics.selection();
         Keyboard.dismiss();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -61,6 +107,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     };
 
     const toggleTimePicker = () => {
+        if (!timeEnabled) return;
         haptics.selection();
         Keyboard.dismiss();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -86,13 +133,17 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         haptics.success();
 
         let combinedDueAt: number | undefined;
-        if (dueDate) {
+
+        // Only set dueAt if time is enabled (which implies date)
+        if (timeEnabled && dueTime) {
+            const dateToUse = dueDate || new Date(); // Use today if no explicit date
+            const combined = new Date(dateToUse);
+            combined.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0);
+            combinedDueAt = combined.getTime();
+        } else if (dateEnabled && dueDate) {
+            // Date only (no time): set to 9 AM
             const combined = new Date(dueDate);
-            if (dueTime) {
-                combined.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0);
-            } else {
-                combined.setHours(9, 0, 0, 0);
-            }
+            combined.setHours(9, 0, 0, 0);
             combinedDueAt = combined.getTime();
         }
 
@@ -111,6 +162,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setTitle('');
         setNotes('');
         setPriority('low');
+        setDateEnabled(false);
+        setTimeEnabled(false);
         setDueDate(null);
         setDueTime(null);
         setShowDatePicker(false);
@@ -215,33 +268,35 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                         {/* Date Accordion */}
                         <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                            <TouchableOpacity
-                                style={styles.accordionHeader}
-                                onPress={toggleDatePicker}
-                                activeOpacity={0.7}
-                            >
-                                <View style={styles.accordionLabelRow}>
-                                    <View style={[styles.iconContainer, { backgroundColor: colors.tint }]}>
-                                        <Ionicons name="calendar" size={18} color="#FFFFFF" />
+                            <View style={styles.accordionHeader}>
+                                <TouchableOpacity
+                                    style={styles.accordionTouchable}
+                                    onPress={toggleDatePicker}
+                                    activeOpacity={dateEnabled ? 0.7 : 1}
+                                    disabled={!dateEnabled}
+                                >
+                                    <View style={styles.accordionLabelRow}>
+                                        <View style={[styles.iconContainer, { backgroundColor: colors.tint }]}>
+                                            <Ionicons name="calendar" size={18} color="#FFFFFF" />
+                                        </View>
+                                        <Text style={[styles.accordionLabel, { color: colors.text }]}>Date</Text>
                                     </View>
-                                    <Text style={[styles.accordionLabel, { color: colors.text }]}>Date</Text>
-                                </View>
-                                <View style={styles.accordionValueRow}>
                                     <Text style={[
                                         styles.accordionValue,
-                                        { color: dueDate ? colors.tint : colors.textSecondary }
+                                        { color: dateEnabled && dueDate ? colors.tint : colors.textSecondary }
                                     ]}>
-                                        {dueDate ? formatDate(dueDate) : 'None'}
+                                        {dateEnabled && dueDate ? formatDate(dueDate) : 'Off'}
                                     </Text>
-                                    {dueDate && (
-                                        <TouchableOpacity onPress={() => setDueDate(null)} style={styles.clearButton}>
-                                            <Ionicons name="close-circle-sharp" size={18} color={colors.textSecondary} />
-                                        </TouchableOpacity>
-                                    )}
-                                </View>
-                            </TouchableOpacity>
+                                </TouchableOpacity>
+                                <Switch
+                                    value={dateEnabled}
+                                    onValueChange={handleDateToggle}
+                                    trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
+                                    thumbColor="#FFFFFF"
+                                />
+                            </View>
 
-                            {showDatePicker && (
+                            {showDatePicker && dateEnabled && (
                                 <View style={[styles.pickerContainer, { borderTopColor: isDark ? '#38383A' : '#E5E5EA' }]}>
                                     <DateTimePicker
                                         value={dueDate || new Date()}
@@ -258,33 +313,35 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                         {/* Time Accordion */}
                         <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                            <TouchableOpacity
-                                style={styles.accordionHeader}
-                                onPress={toggleTimePicker}
-                                activeOpacity={0.7}
-                            >
-                                <View style={styles.accordionLabelRow}>
-                                    <View style={[styles.iconContainer, { backgroundColor: '#007AFF' }]}>
-                                        <Ionicons name="time" size={18} color="#FFFFFF" />
+                            <View style={styles.accordionHeader}>
+                                <TouchableOpacity
+                                    style={styles.accordionTouchable}
+                                    onPress={toggleTimePicker}
+                                    activeOpacity={timeEnabled ? 0.7 : 1}
+                                    disabled={!timeEnabled}
+                                >
+                                    <View style={styles.accordionLabelRow}>
+                                        <View style={[styles.iconContainer, { backgroundColor: '#007AFF' }]}>
+                                            <Ionicons name="time" size={18} color="#FFFFFF" />
+                                        </View>
+                                        <Text style={[styles.accordionLabel, { color: colors.text }]}>Time</Text>
                                     </View>
-                                    <Text style={[styles.accordionLabel, { color: colors.text }]}>Time</Text>
-                                </View>
-                                <View style={styles.accordionValueRow}>
                                     <Text style={[
                                         styles.accordionValue,
-                                        { color: dueTime ? colors.tint : colors.textSecondary }
+                                        { color: timeEnabled && dueTime ? colors.tint : colors.textSecondary }
                                     ]}>
-                                        {dueTime ? formatTime(dueTime) : 'None'}
+                                        {timeEnabled && dueTime ? formatTime(dueTime) : 'Off'}
                                     </Text>
-                                    {dueTime && (
-                                        <TouchableOpacity onPress={() => setDueTime(null)} style={styles.clearButton}>
-                                            <Ionicons name="close-circle-sharp" size={18} color={colors.textSecondary} />
-                                        </TouchableOpacity>
-                                    )}
-                                </View>
-                            </TouchableOpacity>
+                                </TouchableOpacity>
+                                <Switch
+                                    value={timeEnabled}
+                                    onValueChange={handleTimeToggle}
+                                    trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
+                                    thumbColor="#FFFFFF"
+                                />
+                            </View>
 
-                            {showTimePicker && (
+                            {showTimePicker && timeEnabled && (
                                 <View style={[styles.pickerContainer, { borderTopColor: isDark ? '#38383A' : '#E5E5EA' }]}>
                                     <DateTimePicker
                                         value={dueTime || new Date()}
@@ -387,8 +444,16 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 16,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
         minHeight: 52,
+    },
+    accordionTouchable: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginRight: 12,
     },
     accordionLabelRow: {
         flexDirection: 'row',
@@ -405,21 +470,14 @@ const styles = StyleSheet.create({
     accordionLabel: {
         fontSize: 17,
     },
-    accordionValueRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
     accordionValue: {
         fontSize: 17,
-    },
-    clearButton: {
-        padding: 4,
     },
     pickerContainer: {
         borderTopWidth: StyleSheet.hairlineWidth,
     },
     picker: {
-        height: 200, // Adjust as needed for spinner
+        height: 200,
     },
 });
+

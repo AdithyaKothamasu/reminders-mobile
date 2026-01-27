@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EditReminderSheet } from '../../components/EditReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, ReminderItem } from '../../components/ReminderItem';
 import { Colors } from '../../constants/Colors';
@@ -22,6 +23,7 @@ export default function RemindersScreen() {
 
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
+  const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
@@ -47,7 +49,6 @@ export default function RemindersScreen() {
   };
 
   const handleTogglePriority = (id: string, newPriority: 'low' | 'medium' | 'high' | 'urgent') => {
-    // Find the reminder and update with all required fields
     const reminder = reminders?.find((r: { _id: string }) => r._id === id);
     if (reminder) {
       updateReminder({ id: id as any, priority: newPriority });
@@ -56,6 +57,28 @@ export default function RemindersScreen() {
 
   const handlePressReminder = (reminder: Reminder) => {
     setSelectedReminder(reminder);
+  };
+
+  const handleEditReminder = () => {
+    if (selectedReminder) {
+      setEditingReminder(selectedReminder);
+      setSelectedReminder(null); // Close detail sheet
+    }
+  };
+
+  const handleSaveEdit = (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent' }) => {
+    if (editingReminder) {
+      updateReminder({
+        id: editingReminder._id as any,
+        clientId: editingReminder.clientId,
+        title: data.title,
+        notes: data.notes,
+        dueAt: data.dueAt,
+        priority: data.priority || 'low',
+        isCompleted: editingReminder.isCompleted,
+        isRecurring: editingReminder.isRecurring || false,
+      });
+    }
   };
 
   // Filter to show only incomplete reminders, sorted by due date
@@ -132,6 +155,21 @@ export default function RemindersScreen() {
             handleDelete(selectedReminder._id);
           }
         }}
+        onEdit={handleEditReminder}
+      />
+
+      {/* Edit Reminder Sheet */}
+      <EditReminderSheet
+        visible={!!editingReminder}
+        reminder={editingReminder}
+        onClose={() => setEditingReminder(null)}
+        onSave={handleSaveEdit}
+        onDelete={() => {
+          if (editingReminder) {
+            handleDelete(editingReminder._id);
+            setEditingReminder(null);
+          }
+        }}
       />
     </SafeAreaView>
   );
@@ -185,3 +223,4 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 });
+

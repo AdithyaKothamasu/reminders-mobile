@@ -31,6 +31,7 @@ export interface UpdateReminderInput {
     dueAt?: number;
     priority?: PriorityLevel;
     isCompleted?: boolean;
+    isRecurring?: boolean;
 }
 
 /**
@@ -40,10 +41,16 @@ async function scheduleNotificationIfNeeded(
     clientId: string,
     title: string,
     dueAt?: number,
-    notes?: string
+    notes?: string,
+    priority: 'low' | 'medium' | 'high' | 'urgent' = 'low',
+    isRecurring: boolean = false
 ): Promise<void> {
+    console.log('📅 scheduleNotificationIfNeeded:', { clientId, title, dueAt, now: Date.now(), isFuture: dueAt && dueAt > Date.now() });
     if (dueAt && dueAt > Date.now()) {
-        await scheduleReminderNotification(clientId, title, new Date(dueAt), notes);
+        console.log('📅 Scheduling notification for:', new Date(dueAt).toLocaleString());
+        await scheduleReminderNotification(clientId, title, new Date(dueAt), notes, priority, isRecurring);
+    } else {
+        console.log('📅 Not scheduling - dueAt is in the past or undefined');
     }
 }
 
@@ -70,7 +77,9 @@ export function useReminders(listId?: Id<'lists'>) {
                     metadata.clientId,
                     input.title,
                     input.dueAt,
-                    input.notes
+                    input.notes,
+                    input.priority ?? 'low',
+                    input.isRecurring ?? false
                 );
             }
 
@@ -97,6 +106,7 @@ export function useReminders(listId?: Id<'lists'>) {
 
             if (clientId) {
                 // Cancel existing notifications for this reminder
+                console.log('📅 updateReminder: Cancelling existing notifications for:', clientId);
                 await cancelReminderNotifications(clientId);
 
                 // If dueAt is being updated and reminder is not completed, reschedule
@@ -104,12 +114,16 @@ export function useReminders(listId?: Id<'lists'>) {
                 const title = input.title || existingReminder?.title;
                 const isCompleted = updates.isCompleted ?? existingReminder?.isCompleted;
 
+                console.log('📅 updateReminder check:', { newDueAt, title, isCompleted, willSchedule: newDueAt && !isCompleted && title });
+
                 if (newDueAt && !isCompleted && title) {
                     await scheduleNotificationIfNeeded(
                         clientId,
                         title,
                         newDueAt,
-                        updates.notes ?? existingReminder?.notes
+                        updates.notes ?? existingReminder?.notes,
+                        (updates.priority ?? existingReminder?.priority) || 'low',
+                        existingReminder?.isRecurring || false
                     );
                 }
             }
@@ -148,7 +162,9 @@ export function useReminders(listId?: Id<'lists'>) {
                     currentReminder.clientId,
                     currentReminder.title,
                     currentReminder.dueAt,
-                    currentReminder.notes
+                    currentReminder.notes,
+                    currentReminder.priority,
+                    currentReminder.isRecurring
                 );
             }
 

@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
+import { useNotificationActions } from '../hooks/useNotificationActions';
 import { requestNotificationPermissions } from '../lib/notifications';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
@@ -46,6 +47,9 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
 function InitialLayout() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const notificationsInitialized = useRef(false);
+
+  // Handle notification action responses (Complete, Snooze)
+  useNotificationActions();
 
   // Debug logging
   console.log('🔐 Auth State:', { isLoading, isAuthenticated });

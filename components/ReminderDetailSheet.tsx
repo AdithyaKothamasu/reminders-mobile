@@ -33,6 +33,7 @@ interface ReminderDetailSheetProps {
     onClose: () => void;
     onToggleComplete: () => void;
     onDelete: () => void;
+    onEdit: () => void;
 }
 
 const priorityLabels: Record<PriorityLevel, { label: string; color: string }> = {
@@ -51,6 +52,7 @@ export function ReminderDetailSheet({
     onClose,
     onToggleComplete,
     onDelete,
+    onEdit,
 }: ReminderDetailSheetProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
@@ -101,6 +103,11 @@ export function ReminderDetailSheet({
         onClose();
     };
 
+    const handleEdit = () => {
+        haptics.selection();
+        onEdit();
+    };
+
     return (
         <BottomSheet
             visible={visible}
@@ -112,7 +119,9 @@ export function ReminderDetailSheet({
                     <Text style={[styles.closeButton, { color: colors.tint }]}>Close</Text>
                 </TouchableOpacity>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>Details</Text>
-                <View style={{ width: 50 }} />
+                <TouchableOpacity onPress={handleEdit}>
+                    <Text style={[styles.editButton, { color: colors.tint }]}>Edit</Text>
+                </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.content}>
@@ -221,6 +230,10 @@ const styles = StyleSheet.create({
     closeButton: {
         fontSize: 17,
     },
+    editButton: {
+        fontSize: 17,
+        fontWeight: '600',
+    },
     content: {
         flex: 1,
         padding: 16,
@@ -307,3 +320,4 @@ const styles = StyleSheet.create({
         backgroundColor: '#FF3B30',
     },
 });
+
