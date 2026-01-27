@@ -4,28 +4,23 @@ import { Stack } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   FlatList,
-  Platform,
   RefreshControl,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AddReminderSheet } from '../../components/AddReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, ReminderItem } from '../../components/ReminderItem';
 import { Colors } from '../../constants/Colors';
 import { useReminders } from '../../hooks/useReminders';
-import { haptics } from '../../utils/haptics';
 
 export default function RemindersScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
 
-  const { reminders, createReminder, toggleCompletion, deleteReminder, updateReminder } = useReminders();
-  const [isAddingReminder, setIsAddingReminder] = useState(false);
+  const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -33,15 +28,6 @@ export default function RemindersScreen() {
     setRefreshing(true);
     setTimeout(() => setRefreshing(false), 1000);
   }, []);
-
-  const handleAddReminder = async (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent' }) => {
-    await createReminder({
-      title: data.title,
-      notes: data.notes,
-      dueAt: data.dueAt,
-      priority: data.priority,
-    });
-  };
 
   const handleToggleComplete = (reminder: Reminder) => {
     toggleCompletion(reminder._id as any, {
@@ -131,25 +117,6 @@ export default function RemindersScreen() {
         )}
       />
 
-      {/* Floating Add Button */}
-      <TouchableOpacity
-        style={[styles.fab, { backgroundColor: colors.tint }]}
-        onPress={() => {
-          haptics.light();
-          setIsAddingReminder(true);
-        }}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      {/* Add Reminder Sheet */}
-      <AddReminderSheet
-        visible={isAddingReminder}
-        onClose={() => setIsAddingReminder(false)}
-        onSave={handleAddReminder}
-      />
-
       {/* Reminder Detail Sheet */}
       <ReminderDetailSheet
         visible={!!selectedReminder}
@@ -216,26 +183,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     lineHeight: 22,
-  },
-  fab: {
-    position: 'absolute',
-    bottom: 120,
-    right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
   },
 });
