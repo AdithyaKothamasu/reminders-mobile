@@ -1,65 +1,21 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Tabs } from 'expo-router';
-import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { AddReminderSheet } from '../../components/AddReminderSheet';
-import { CustomTabBar } from '../../components/CustomTabBar';
-import { Colors } from '../../constants/Colors';
-import { useReminders } from '../../hooks/useReminders';
-import { haptics } from '../../utils/haptics';
+import { Icon, Label, NativeTabs } from 'expo-router/unstable-native-tabs';
+import React from 'react';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
-
-  const [isAddingReminder, setIsAddingReminder] = useState(false);
-  const { createReminder } = useReminders();
-
-  const handleAddReminder = async (data: {
-    title: string;
-    notes?: string;
-    dueAt?: number;
-    priority?: 'low' | 'medium' | 'high' | 'urgent';
-  }) => {
-    await createReminder({
-      title: data.title,
-      notes: data.notes,
-      dueAt: data.dueAt,
-      priority: data.priority,
-    });
-  };
-
-  const handleAddPress = () => {
-    haptics.light();
-    setIsAddingReminder(true);
-  };
-
   return (
-    <View style={styles.container}>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarStyle: { display: 'none' },
-        }}
-        tabBar={(props) => <CustomTabBar {...props} onAddPress={handleAddPress} />}
-      >
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="completed" />
-        <Tabs.Screen name="settings" />
-      </Tabs>
-
-      <AddReminderSheet
-        visible={isAddingReminder}
-        onClose={() => setIsAddingReminder(false)}
-        onSave={handleAddReminder}
-      />
-    </View>
+    <NativeTabs>
+      <NativeTabs.Trigger name="index">
+        <Icon sf="list.bullet.circle.fill" drawable="format-list-bulleted" />
+        <Label>Reminders</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="completed">
+        <Icon sf="checkmark.circle.fill" drawable="check-circle" />
+        <Label>Completed</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="settings">
+        <Icon sf="gear" drawable="settings" />
+        <Label>Settings</Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
