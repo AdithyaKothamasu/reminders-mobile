@@ -16,7 +16,10 @@ import {
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
+import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
+import { getRecurrenceLabel } from '../utils/recurrence-utils';
+import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
 import { BottomSheet } from './ui/BottomSheet';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -28,7 +31,7 @@ export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 interface AddReminderSheetProps {
     visible: boolean;
     onClose: () => void;
-    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel }) => void;
+    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel; recurrence?: RecurrenceConfig }) => void;
 }
 
 const priorityOptions: { value: PriorityLevel; label: string; color: string }[] = [
@@ -54,6 +57,11 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     // Actual date/time values
     const [dueDate, setDueDate] = useState<Date | null>(null);
     const [dueTime, setDueTime] = useState<Date | null>(null);
+
+    // Recurrence state
+    const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
+    const [recurrence, setRecurrence] = useState<RecurrenceConfig | null>(null);
+    const [showRecurrenceSheet, setShowRecurrenceSheet] = useState(false);
 
     // Accordion state (picker visibility)
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -127,6 +135,34 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         }
     };
 
+    const handleRecurrenceToggle = (value: boolean) => {
+        haptics.selection();
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setRecurrenceEnabled(value);
+
+        if (value) {
+            // Open recurrence settings sheet
+            setShowRecurrenceSheet(true);
+        } else {
+            // Clear recurrence when disabled
+            setRecurrence(null);
+        }
+    };
+
+    const handleRecurrenceSave = (config: RecurrenceConfig) => {
+        setRecurrence(config);
+        setRecurrenceEnabled(true);
+        setShowRecurrenceSheet(false);
+    };
+
+    const handleRecurrenceClose = () => {
+        setShowRecurrenceSheet(false);
+        // If no recurrence was saved, disable the toggle
+        if (!recurrence) {
+            setRecurrenceEnabled(false);
+        }
+    };
+
     const handleSave = () => {
         if (!title.trim()) return;
 
@@ -152,6 +188,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
             notes: notes.trim() || undefined,
             dueAt: combinedDueAt,
             priority,
+            recurrence: recurrenceEnabled ? recurrence ?? undefined : undefined,
         });
 
         resetForm();
@@ -168,6 +205,9 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setDueTime(null);
         setShowDatePicker(false);
         setShowTimePicker(false);
+        setRecurrenceEnabled(false);
+        setRecurrence(null);
+        setShowRecurrenceSheet(false);
     };
 
     const handleClose = () => {
@@ -357,7 +397,53 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                     </View>
                 </View>
+
+                {/* Recurrence Section */}
+                <View style={styles.section}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Repeat</Text>
+                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                        <View style={styles.accordionHeader}>
+                            <TouchableOpacity
+                                style={styles.accordionTouchable}
+                                onPress={() => {
+                                    if (recurrenceEnabled) {
+                                        setShowRecurrenceSheet(true);
+                                    }
+                                }}
+                                activeOpacity={recurrenceEnabled ? 0.7 : 1}
+                                disabled={!recurrenceEnabled}
+                            >
+                                <View style={styles.accordionLabelRow}>
+                                    <View style={[styles.iconContainer, { backgroundColor: '#FF9500' }]}>
+                                        <Ionicons name="repeat" size={18} color="#FFFFFF" />
+                                    </View>
+                                    <Text style={[styles.accordionLabel, { color: colors.text }]}>Repeat</Text>
+                                </View>
+                                <Text style={[
+                                    styles.accordionValue,
+                                    { color: recurrenceEnabled && recurrence ? colors.tint : colors.textSecondary }
+                                ]}>
+                                    {recurrenceEnabled && recurrence ? getRecurrenceLabel(recurrence) : 'Off'}
+                                </Text>
+                            </TouchableOpacity>
+                            <Switch
+                                value={recurrenceEnabled}
+                                onValueChange={handleRecurrenceToggle}
+                                trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
+                                thumbColor="#FFFFFF"
+                            />
+                        </View>
+                    </View>
+                </View>
             </ScrollView>
+
+            {/* Recurrence Settings Sheet */}
+            <RecurrenceSettingsSheet
+                visible={showRecurrenceSheet}
+                value={recurrence}
+                onClose={handleRecurrenceClose}
+                onSave={handleRecurrenceSave}
+            />
         </BottomSheet>
     );
 }

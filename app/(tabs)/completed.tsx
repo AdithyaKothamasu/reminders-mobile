@@ -28,7 +28,7 @@ export default function CompletedScreen() {
             notes: reminder.notes,
             dueAt: reminder.dueAt,
             priority: reminder.priority || 'low',
-            isRecurring: reminder.isRecurring || false,
+            recurrence: reminder.recurrence,
             listId: reminder.listId as any,
             isCompleted: reminder.isCompleted,
             clientId: reminder.clientId || reminder._id,

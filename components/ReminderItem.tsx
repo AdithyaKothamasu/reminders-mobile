@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, PriorityColors } from '../constants/Colors';
+import { RecurrenceConfig } from '../types/recurrence';
 import { formatDate, isOverdue } from '../utils/date';
 import { haptics } from '../utils/haptics';
 import { Checkbox } from './ui/Checkbox';
@@ -18,6 +19,7 @@ export interface Reminder {
     priority?: PriorityLevel;
     isCompleted: boolean;
     isRecurring?: boolean;
+    recurrence?: RecurrenceConfig;
     clientId?: string;
     listId?: string;
     listColor?: string;

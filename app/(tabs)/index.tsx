@@ -45,7 +45,7 @@ export default function RemindersScreen() {
       notes: reminder.notes,
       dueAt: reminder.dueAt,
       priority: reminder.priority || 'low',
-      isRecurring: reminder.isRecurring || false,
+      recurrence: reminder.recurrence,
       listId: reminder.listId as any,
       isCompleted: reminder.isCompleted,
       clientId: reminder.clientId || reminder._id,
@@ -74,7 +74,7 @@ export default function RemindersScreen() {
     }
   };
 
-  const handleSaveEdit = (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent' }) => {
+  const handleSaveEdit = (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent'; recurrence?: any }) => {
     if (editingReminder) {
       updateReminder({
         id: editingReminder._id as any,
@@ -84,7 +84,7 @@ export default function RemindersScreen() {
         dueAt: data.dueAt,
         priority: data.priority || 'low',
         isCompleted: editingReminder.isCompleted,
-        isRecurring: editingReminder.isRecurring || false,
+        recurrence: data.recurrence,
       });
     }
   };

@@ -14,6 +14,8 @@ import { createSyncMetadata, updateSyncMetadata } from '../lib/offline-sync';
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 
+import { RecurrenceConfig } from '../types/recurrence';
+
 export interface CreateReminderInput {
     title: string;
     notes?: string;
@@ -21,6 +23,7 @@ export interface CreateReminderInput {
     dueAt?: number;
     priority?: PriorityLevel;
     isRecurring?: boolean;
+    recurrence?: RecurrenceConfig;
 }
 
 export interface UpdateReminderInput {
@@ -32,6 +35,7 @@ export interface UpdateReminderInput {
     priority?: PriorityLevel;
     isCompleted?: boolean;
     isRecurring?: boolean;
+    recurrence?: RecurrenceConfig;
 }
 
 /**
@@ -70,6 +74,8 @@ export function useReminders(listId?: Id<'lists'>) {
     const createReminder = useCallback(
         async (input: CreateReminderInput) => {
             const metadata = createSyncMetadata();
+            // Destructure to exclude isRecurring which backend doesn't accept
+            const { isRecurring, ...inputWithoutIsRecurring } = input;
 
             // Schedule local notification if dueAt is set
             if (input.dueAt) {
@@ -79,15 +85,15 @@ export function useReminders(listId?: Id<'lists'>) {
                     input.dueAt,
                     input.notes,
                     input.priority ?? 'low',
-                    input.isRecurring ?? false
+                    !!input.recurrence
                 );
             }
 
             return await createMutation({
-                ...input,
+                ...inputWithoutIsRecurring,
                 ...metadata,
                 priority: input.priority ?? 'low',
-                isRecurring: input.isRecurring ?? false,
+                recurrence: input.recurrence,
                 isCompleted: false,
             });
         },
@@ -97,7 +103,8 @@ export function useReminders(listId?: Id<'lists'>) {
     // Update an existing reminder
     const updateReminder = useCallback(
         async (input: UpdateReminderInput & { clientId?: string; title?: string }) => {
-            const { id, ...updates } = input;
+            // Destructure to exclude isRecurring which backend doesn't accept
+            const { id, isRecurring, ...updates } = input;
             const syncMetadata = updateSyncMetadata(id);
 
             // Find the existing reminder to get clientId
@@ -123,7 +130,7 @@ export function useReminders(listId?: Id<'lists'>) {
                         newDueAt,
                         updates.notes ?? existingReminder?.notes,
                         (updates.priority ?? existingReminder?.priority) || 'low',
-                        existingReminder?.isRecurring || false
+                        !!updates.recurrence || !!existingReminder?.recurrence
                     );
                 }
             }
@@ -144,7 +151,7 @@ export function useReminders(listId?: Id<'lists'>) {
             notes?: string;
             dueAt?: number;
             priority: PriorityLevel;
-            isRecurring: boolean;
+            recurrence?: RecurrenceConfig;
             listId?: Id<'lists'>;
             isCompleted: boolean;
             clientId: string;
@@ -164,7 +171,7 @@ export function useReminders(listId?: Id<'lists'>) {
                     currentReminder.dueAt,
                     currentReminder.notes,
                     currentReminder.priority,
-                    currentReminder.isRecurring
+                    !!currentReminder.recurrence
                 );
             }
 
@@ -174,7 +181,7 @@ export function useReminders(listId?: Id<'lists'>) {
                 notes: currentReminder.notes,
                 dueAt: currentReminder.dueAt,
                 priority: currentReminder.priority,
-                isRecurring: currentReminder.isRecurring,
+                recurrence: currentReminder.recurrence,
                 listId: currentReminder.listId,
                 isCompleted: willBeCompleted,
                 completedAt: willBeCompleted ? Date.now() : undefined,
@@ -248,7 +255,7 @@ export function useSmartList(type: 'today' | 'scheduled' | 'all' | 'flagged' | '
         case 'flagged':
             return allReminders.filter((r: any) => r.priority && r.priority !== 'low' && !r.isCompleted);
         case 'recurring':
-            return allReminders.filter((r: any) => r.isRecurring && !r.isCompleted);
+            return allReminders.filter((r: any) => r.recurrence && !r.isCompleted);
         case 'all':
         default:
             return allReminders.filter((r: any) => !r.isCompleted);
@@ -287,7 +294,7 @@ export function useSmartListCounts() {
                 !r.isCompleted
         ).length,
         scheduled: allReminders.filter((r: any) => r.dueAt && !r.isCompleted).length,
-        recurring: allReminders.filter((r: any) => r.isRecurring && !r.isCompleted).length,
+        recurring: allReminders.filter((r: any) => r.recurrence && !r.isCompleted).length,
         flagged: allReminders.filter((r: any) => r.priority && r.priority !== 'low' && !r.isCompleted).length,
         all: activeReminders.length,
     };

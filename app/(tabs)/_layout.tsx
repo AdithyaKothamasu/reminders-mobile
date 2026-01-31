@@ -21,12 +21,14 @@ export default function TabLayout() {
     notes?: string;
     dueAt?: number;
     priority?: 'low' | 'medium' | 'high' | 'urgent';
+    recurrence?: any;
   }) => {
     await createReminder({
       title: data.title,
       notes: data.notes,
       dueAt: data.dueAt,
       priority: data.priority,
+      recurrence: data.recurrence,
     });
   };
 

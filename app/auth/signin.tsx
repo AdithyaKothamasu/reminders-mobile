@@ -76,7 +76,6 @@ export default function SignInScreen() {
             >
                 <View style={styles.content}>
                     <View style={styles.iconContainer}>
-                        <Text style={styles.iconEmoji}>🔢</Text>
                     </View>
                     <Text style={styles.title}>Enter verification code</Text>
                     <Text style={styles.subtitle}>
