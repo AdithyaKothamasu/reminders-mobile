@@ -80,19 +80,19 @@ export default function SignInScreen() {
                     </View>
                     <Text style={styles.title}>Enter verification code</Text>
                     <Text style={styles.subtitle}>
-                        We've sent an 8-digit code to{'\n'}
+                        We've sent a 6-digit code to{'\n'}
                         <Text style={styles.email}>{email}</Text>
                     </Text>
 
                     <View style={styles.form}>
                         <TextInput
                             style={[styles.input, styles.otpInput]}
-                            placeholder="Enter 8-digit code"
+                            placeholder="Enter 6-digit code"
                             placeholderTextColor={Colors.light.textSecondary}
                             value={otp}
                             onChangeText={setOtp}
                             keyboardType="number-pad"
-                            maxLength={8}
+                            maxLength={6}
                             autoFocus
                         />
 
@@ -102,7 +102,7 @@ export default function SignInScreen() {
                             title={loading ? 'Verifying...' : 'Verify Code'}
                             onPress={handleVerifyOtp}
                             loading={loading}
-                            disabled={loading || otp.length < 8}
+                            disabled={loading || otp.length < 6}
                             size="large"
                         />
                     </View>

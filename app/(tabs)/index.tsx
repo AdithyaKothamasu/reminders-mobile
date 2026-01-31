@@ -1,6 +1,6 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   FlatList,
@@ -13,18 +13,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, ReminderItem } from '../../components/ReminderItem';
+import { SmartListType } from '../../components/SmartListCard';
+import { SmartListsGrid } from '../../components/SmartListsGrid';
 import { Colors } from '../../constants/Colors';
-import { useReminders } from '../../hooks/useReminders';
+import { useReminders, useSmartListCounts } from '../../hooks/useReminders';
 
 export default function RemindersScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
+  const router = useRouter();
 
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
+  const smartListCounts = useSmartListCounts();
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const handleSelectSmartList = (type: SmartListType) => {
+    router.push(`/smart-list/${type}` as any);
+  };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -109,11 +117,6 @@ export default function RemindersScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Reminders</Text>
-      </View>
-
       {/* Reminders List */}
       <FlatList
         data={activeReminders}
@@ -134,7 +137,28 @@ export default function RemindersScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ListEmptyComponent={renderEmptyState}
+        ListHeaderComponent={() => (
+          <>
+            {/* Header */}
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: colors.text }]}>Reminders</Text>
+            </View>
+
+            {/* Smart Lists */}
+            <SmartListsGrid
+              counts={smartListCounts}
+              onSelectList={handleSelectSmartList}
+            />
+
+            {/* Section Header for Recent */}
+            {activeReminders.length > 0 && (
+              <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Recent</Text>
+              </View>
+            )}
+          </>
+        )}
+        ListEmptyComponent={null}
         ItemSeparatorComponent={() => (
           <View style={[styles.separator, { backgroundColor: colors.separator }]} />
         )}
@@ -221,6 +245,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  sectionHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
 });
 

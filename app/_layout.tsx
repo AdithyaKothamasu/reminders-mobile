@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
+import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import { useNotificationActions } from '../hooks/useNotificationActions';
 import { requestNotificationPermissions } from '../lib/notifications';
 
@@ -95,8 +96,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <InitialLayout />
-          <StatusBar style="auto" />
+          <SubscriptionProvider>
+            <InitialLayout />
+            <StatusBar style="auto" />
+          </SubscriptionProvider>
         </ThemeProvider>
       </ConvexAuthProvider>
     </GestureHandlerRootView>

@@ -223,7 +223,7 @@ export function useReminder(id: Id<'reminders'>) {
 /**
  * Hook for smart lists with filters
  */
-export function useSmartList(type: 'today' | 'scheduled' | 'all' | 'flagged') {
+export function useSmartList(type: 'today' | 'scheduled' | 'all' | 'flagged' | 'recurring') {
     const allReminders = useQuery(api.reminders.getByUser);
 
     if (!allReminders) return null;
@@ -246,9 +246,49 @@ export function useSmartList(type: 'today' | 'scheduled' | 'all' | 'flagged') {
         case 'scheduled':
             return allReminders.filter((r: any) => r.dueAt && !r.isCompleted);
         case 'flagged':
-            return allReminders.filter((r: any) => r.priority && r.priority > 0 && !r.isCompleted);
+            return allReminders.filter((r: any) => r.priority && r.priority !== 'low' && !r.isCompleted);
+        case 'recurring':
+            return allReminders.filter((r: any) => r.isRecurring && !r.isCompleted);
         case 'all':
         default:
             return allReminders.filter((r: any) => !r.isCompleted);
     }
+}
+
+/**
+ * Hook for getting counts of all smart list categories
+ */
+export function useSmartListCounts() {
+    const allReminders = useQuery(api.reminders.getByUser);
+
+    if (!allReminders) {
+        return {
+            today: 0,
+            scheduled: 0,
+            recurring: 0,
+            flagged: 0,
+            all: 0,
+        };
+    }
+
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const activeReminders = allReminders.filter((r: any) => !r.isCompleted);
+
+    return {
+        today: allReminders.filter(
+            (r: any) =>
+                r.dueAt &&
+                r.dueAt >= startOfDay.getTime() &&
+                r.dueAt <= endOfDay.getTime() &&
+                !r.isCompleted
+        ).length,
+        scheduled: allReminders.filter((r: any) => r.dueAt && !r.isCompleted).length,
+        recurring: allReminders.filter((r: any) => r.isRecurring && !r.isCompleted).length,
+        flagged: allReminders.filter((r: any) => r.priority && r.priority !== 'low' && !r.isCompleted).length,
+        all: activeReminders.length,
+    };
 }
