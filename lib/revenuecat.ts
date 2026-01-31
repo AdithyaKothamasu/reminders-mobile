@@ -6,7 +6,7 @@ const REVENUECAT_API_KEY_IOS = process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_IOS ||
 const REVENUECAT_API_KEY_ANDROID = process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID || '';
 
 // Entitlement ID - this is the identifier you set up in RevenueCat for premium access
-export const ENTITLEMENT_ID = 'premium';
+export const ENTITLEMENT_ID = 'Reminders Pro';
 
 /**
  * Initialize RevenueCat SDK

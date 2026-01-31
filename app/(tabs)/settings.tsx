@@ -5,10 +5,12 @@ import { Stack } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CustomerCenter } from '../../components/CustomerCenter';
 import { Paywall } from '../../components/Paywall';
 import { useSubscriptionContext } from '../../components/SubscriptionProvider';
 import { Button } from '../../components/ui/Button';
 import { Colors } from '../../constants/Colors';
+import { ENTITLEMENT_ID } from '../../lib/revenuecat';
 
 export default function SettingsScreen() {
     const { signOut } = useAuthActions();
@@ -16,11 +18,12 @@ export default function SettingsScreen() {
     const colors = Colors[colorScheme ?? 'light'];
     const { isPremium, isLoading: subscriptionLoading, customerInfo } = useSubscriptionContext();
     const [showPaywall, setShowPaywall] = useState(false);
+    const [showCustomerCenter, setShowCustomerCenter] = useState(false);
 
     // Get subscription expiration date if available
     const getSubscriptionInfo = () => {
         if (!isPremium || !customerInfo) return null;
-        const premiumEntitlement = customerInfo.entitlements.active['premium'];
+        const premiumEntitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
         if (premiumEntitlement?.expirationDate) {
             const expDate = new Date(premiumEntitlement.expirationDate);
             return `Renews ${expDate.toLocaleDateString()}`;
@@ -40,14 +43,14 @@ export default function SettingsScreen() {
                 <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
                     <TouchableOpacity
                         style={styles.row}
-                        onPress={() => !isPremium && setShowPaywall(true)}
+                        onPress={() => isPremium ? setShowCustomerCenter(true) : setShowPaywall(true)}
                     >
                         <View style={[styles.iconContainer, { backgroundColor: isPremium ? '#FFD700' : colors.tint }]}>
                             <Ionicons name={isPremium ? 'star' : 'star-outline'} size={20} color="#FFFFFF" />
                         </View>
                         <View style={styles.rowContent}>
                             <Text style={[styles.rowText, { color: colors.text }]}>
-                                {isPremium ? 'Premium' : 'Upgrade to Premium'}
+                                {isPremium ? 'Manage Subscription' : 'Upgrade to Premium'}
                             </Text>
                             {subscriptionLoading ? (
                                 <ActivityIndicator size="small" color={colors.textSecondary} />
@@ -61,9 +64,7 @@ export default function SettingsScreen() {
                                 </Text>
                             )}
                         </View>
-                        {!isPremium && (
-                            <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                        )}
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                         {isPremium && (
                             <View style={[styles.premiumBadge, { backgroundColor: '#FFD700' }]}>
                                 <Text style={styles.premiumBadgeText}>PRO</Text>
@@ -118,6 +119,12 @@ export default function SettingsScreen() {
                 visible={showPaywall}
                 onClose={() => setShowPaywall(false)}
                 onPurchaseSuccess={() => setShowPaywall(false)}
+            />
+
+            {/* Customer Center for subscription management */}
+            <CustomerCenter
+                visible={showCustomerCenter}
+                onClose={() => setShowCustomerCenter(false)}
             />
         </SafeAreaView>
     );

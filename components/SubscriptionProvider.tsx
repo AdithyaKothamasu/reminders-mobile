@@ -2,7 +2,6 @@ import { useConvexAuth } from 'convex/react';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 import {
-    checkPremiumAccess,
     ENTITLEMENT_ID,
     getCustomerInfo,
     getPackages,
@@ -62,19 +61,34 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
         }
 
         init();
-    }, [userId]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // Only run once on mount
 
-    // Handle user ID changes (login/logout)
+    // Track previous userId to detect login/logout changes
+    const prevUserIdRef = React.useRef<string | undefined>(userId);
+
+    // Handle user ID changes (login/logout) - only after initial mount
     useEffect(() => {
         if (!isInitialized) return;
 
+        const prevUserId = prevUserIdRef.current;
+        prevUserIdRef.current = userId;
+
+        // Skip if this is the initial mount (same as initial value)
+        if (prevUserId === undefined && userId === undefined) {
+            return;
+        }
+
         async function syncUser() {
-            if (userId) {
+            if (userId && userId !== prevUserId) {
+                // User logged in or changed
                 await loginRevenueCat(userId);
-            } else {
+                await loadState();
+            } else if (!userId && prevUserId) {
+                // User logged out (was logged in, now not)
                 await logoutRevenueCat();
+                await loadState();
             }
-            await loadState();
         }
 
         syncUser();
@@ -85,11 +99,15 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
         setError(null);
 
         try {
-            const [premium, info, availablePackages] = await Promise.all([
-                checkPremiumAccess(),
+            // Get customer info and packages in parallel
+            // Note: We only call getCustomerInfo once to avoid rate limiting (429 errors)
+            const [info, availablePackages] = await Promise.all([
                 getCustomerInfo(),
                 getPackages(),
             ]);
+
+            // Derive premium status from customer info instead of making another API call
+            const premium = info?.entitlements?.active?.[ENTITLEMENT_ID] !== undefined;
 
             setIsPremium(premium);
             setCustomerInfo(info);
