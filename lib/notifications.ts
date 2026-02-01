@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { formatDate } from '../utils/date';
 import {
     getEnabledSnoozeOptions,
     getSnoozeSettings,
@@ -187,8 +188,8 @@ export async function scheduleReminderNotification(
 
         const notificationId = await Notifications.scheduleNotificationAsync({
             content: {
-                title: 'Reminder',
-                body: title,
+                title: title,
+                body: formatDate(dueAt),
                 data: {
                     reminderId,
                     title,
@@ -225,10 +226,11 @@ export async function scheduleSnoozeNotification(
     notes?: string
 ): Promise<string | null> {
     try {
+        const snoozeTime = new Date(Date.now() + snoozeMinutes * 60 * 1000);
         const notificationId = await Notifications.scheduleNotificationAsync({
             content: {
-                title: 'Reminder (Snoozed)',
-                body: title,
+                title: `${title} (Snoozed)`,
+                body: formatDate(snoozeTime),
                 data: {
                     reminderId,
                     title,
