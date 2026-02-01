@@ -7,7 +7,7 @@ import {
     NOTIFICATION_ACTIONS,
     scheduleSnoozeNotification,
 } from '../lib/notifications';
-import { getTimezone } from '../utils/date';
+import { completeReminder, ReminderData } from '../lib/reminder-actions';
 
 /**
  * Hook to handle notification action responses (Complete, Snooze)
@@ -15,6 +15,7 @@ import { getTimezone } from '../utils/date';
  */
 export function useNotificationActions() {
     const updateMutation = useMutation(api.reminders.update);
+    const completeRecurringMutation = useMutation(api.reminders.completeRecurring);
     const reminders = useQuery(api.reminders.getByUser);
 
     // Use ref to access latest reminders in the callback without re-subscribing
@@ -59,23 +60,22 @@ export function useNotificationActions() {
                     switch (actionIdentifier) {
                         case NOTIFICATION_ACTIONS.MARK_COMPLETE:
                             if (!reminder) return;
-                            // Use the actual Convex _id for the mutation
-                            await updateMutation({
-                                id: reminder._id as Id<'reminders'>,
-                                clientId: reminder.clientId,
+
+                            // Use shared completeReminder function
+                            const reminderData: ReminderData = {
+                                _id: reminder._id as Id<'reminders'>,
                                 title: reminder.title,
-                                isCompleted: true,
-                                completedAt: Date.now(),
-                                priority: reminder.priority || 'low',
-                                isRecurring: reminder.isRecurring || false,
-                                updatedAt: Date.now(),
-                                timezone: getTimezone(),
                                 notes: reminder.notes,
                                 dueAt: reminder.dueAt,
-                            });
-                            // Cancel any other pending notifications for this reminder
-                            await cancelReminderNotifications(clientId);
-                            console.log('✅ Reminder marked complete via notification');
+                                priority: reminder.priority || 'low',
+                                recurrence: reminder.recurrence,
+                                listId: reminder.listId,
+                                isCompleted: reminder.isCompleted,
+                                clientId: reminder.clientId,
+                            };
+
+                            await completeReminder(reminderData, updateMutation, completeRecurringMutation);
+                            console.log('✅ Reminder completed via notification action');
                             break;
 
                         case NOTIFICATION_ACTIONS.SNOOZE_5:
@@ -108,6 +108,6 @@ export function useNotificationActions() {
         return () => {
             subscription.remove();
         };
-    }, [updateMutation]);
+    }, [updateMutation, completeRecurringMutation]);
 }
 

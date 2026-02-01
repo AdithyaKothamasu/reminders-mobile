@@ -15,6 +15,7 @@ export const api: any = {
         create: "reminders:create",
         update: "reminders:update",
         deleteReminder: "reminders:deleteReminder",
+        completeRecurring: "reminders:completeRecurring",
     },
     lists: {
         getByUser: "lists:getByUser",
