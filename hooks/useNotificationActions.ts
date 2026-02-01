@@ -8,6 +8,25 @@ import {
     scheduleSnoozeNotification,
 } from '../lib/notifications';
 import { completeReminder, ReminderData } from '../lib/reminder-actions';
+import { calculateSnoozeMinutes } from '../lib/snooze-settings';
+
+/**
+ * Parse snooze minutes from action identifier
+ * Handles formats: snooze_5, snooze_15, snooze_60, snooze_tomorrow, snooze_morning
+ */
+function parseSnoozeAction(actionId: string): number | null {
+    if (!actionId.startsWith('snooze_')) return null;
+
+    const suffix = actionId.replace('snooze_', '');
+
+    // Handle special cases
+    if (suffix === 'tomorrow') return -1;
+    if (suffix === 'morning') return -2;
+
+    // Parse numeric minutes
+    const minutes = parseInt(suffix, 10);
+    return isNaN(minutes) ? null : minutes;
+}
 
 /**
  * Hook to handle notification action responses (Complete, Snooze)
@@ -51,54 +70,46 @@ export function useNotificationActions() {
                 const currentReminders = remindersRef.current;
                 const reminder = currentReminders?.find((r: any) => r.clientId === clientId);
 
-                if (!reminder && actionIdentifier === NOTIFICATION_ACTIONS.MARK_COMPLETE) {
-                    console.warn('🔔 Could not find reminder with clientId:', clientId);
-                    return;
-                }
-
                 try {
-                    switch (actionIdentifier) {
-                        case NOTIFICATION_ACTIONS.MARK_COMPLETE:
-                            if (!reminder) return;
+                    // Handle Mark Complete action
+                    if (actionIdentifier === NOTIFICATION_ACTIONS.MARK_COMPLETE) {
+                        if (!reminder) {
+                            console.warn('🔔 Could not find reminder with clientId:', clientId);
+                            return;
+                        }
 
-                            // Use shared completeReminder function
-                            const reminderData: ReminderData = {
-                                _id: reminder._id as Id<'reminders'>,
-                                title: reminder.title,
-                                notes: reminder.notes,
-                                dueAt: reminder.dueAt,
-                                priority: reminder.priority || 'low',
-                                recurrence: reminder.recurrence,
-                                listId: reminder.listId,
-                                isCompleted: reminder.isCompleted,
-                                clientId: reminder.clientId,
-                            };
+                        // Use shared completeReminder function
+                        const reminderData: ReminderData = {
+                            _id: reminder._id as Id<'reminders'>,
+                            title: reminder.title,
+                            notes: reminder.notes,
+                            dueAt: reminder.dueAt,
+                            priority: reminder.priority || 'low',
+                            recurrence: reminder.recurrence,
+                            listId: reminder.listId,
+                            isCompleted: reminder.isCompleted,
+                            clientId: reminder.clientId,
+                        };
 
-                            await completeReminder(reminderData, updateMutation, completeRecurringMutation);
-                            console.log('✅ Reminder completed via notification action');
-                            break;
-
-                        case NOTIFICATION_ACTIONS.SNOOZE_5:
-                            await cancelReminderNotifications(clientId);
-                            await scheduleSnoozeNotification(clientId, title || 'Reminder', 5, notes);
-                            console.log('💤 Reminder snoozed for 5 minutes');
-                            break;
-
-                        case NOTIFICATION_ACTIONS.SNOOZE_15:
-                            await cancelReminderNotifications(clientId);
-                            await scheduleSnoozeNotification(clientId, title || 'Reminder', 15, notes);
-                            console.log('💤 Reminder snoozed for 15 minutes');
-                            break;
-
-                        case NOTIFICATION_ACTIONS.SNOOZE_60:
-                            await cancelReminderNotifications(clientId);
-                            await scheduleSnoozeNotification(clientId, title || 'Reminder', 60, notes);
-                            console.log('💤 Reminder snoozed for 1 hour');
-                            break;
-
-                        default:
-                            console.log('🔔 Unknown action:', actionIdentifier);
+                        await completeReminder(reminderData, updateMutation, completeRecurringMutation);
+                        console.log('✅ Reminder completed via notification action');
+                        return;
                     }
+
+                    // Handle dynamic snooze actions
+                    const snoozeMinutes = parseSnoozeAction(actionIdentifier);
+                    if (snoozeMinutes !== null) {
+                        await cancelReminderNotifications(clientId);
+
+                        // Calculate actual minutes for special snooze types (-1 = tomorrow, -2 = morning)
+                        const actualMinutes = calculateSnoozeMinutes(snoozeMinutes);
+
+                        await scheduleSnoozeNotification(clientId, title || 'Reminder', actualMinutes, notes);
+                        console.log(`💤 Reminder snoozed for ${actualMinutes} minutes`);
+                        return;
+                    }
+
+                    console.log('🔔 Unknown action:', actionIdentifier);
                 } catch (error) {
                     console.error('🔔 Error handling notification action:', error);
                 }
@@ -110,4 +121,3 @@ export function useNotificationActions() {
         };
     }, [updateMutation, completeRecurringMutation]);
 }
-

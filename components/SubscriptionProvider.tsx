@@ -11,17 +11,20 @@ import {
     purchasePackage,
     restorePurchases,
 } from '../lib/revenuecat';
+import { getDebugPremium, setDebugPremium as saveDebugPremium } from '../lib/snooze-settings';
 
 interface SubscriptionContextValue {
     isInitialized: boolean;
     isLoading: boolean;
     isPremium: boolean;
+    isDebugPremium: boolean;
     customerInfo: CustomerInfo | null;
     packages: PurchasesPackage[];
     error: string | null;
     purchase: (pkg: PurchasesPackage) => Promise<boolean>;
     restore: () => Promise<boolean>;
     refresh: () => Promise<void>;
+    setDebugPremium: (enabled: boolean) => Promise<void>;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
@@ -35,6 +38,7 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
     const [isInitialized, setIsInitialized] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isPremium, setIsPremium] = useState(false);
+    const [isDebugPremium, setIsDebugPremium] = useState(false);
     const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
     const [packages, setPackages] = useState<PurchasesPackage[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -50,6 +54,10 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
                 if (userId) {
                     await loginRevenueCat(userId);
                 }
+
+                // Load debug premium state
+                const debugPremium = await getDebugPremium();
+                setIsDebugPremium(debugPremium);
 
                 // Load initial state
                 await loadState();
@@ -159,18 +167,28 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
         }
     };
 
+    const handleSetDebugPremium = async (enabled: boolean) => {
+        await saveDebugPremium(enabled);
+        setIsDebugPremium(enabled);
+    };
+
+    // Compute effective premium status (actual premium OR debug premium in dev mode)
+    const effectivePremium = isPremium || (__DEV__ && isDebugPremium);
+
     return (
         <SubscriptionContext.Provider
             value={{
                 isInitialized,
                 isLoading,
-                isPremium,
+                isPremium: effectivePremium,
+                isDebugPremium,
                 customerInfo,
                 packages,
                 error,
                 purchase,
                 restore,
                 refresh: loadState,
+                setDebugPremium: handleSetDebugPremium,
             }}
         >
             {children}

@@ -3,10 +3,11 @@ import { useAuthActions } from '@convex-dev/auth/react';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomerCenter } from '../../components/CustomerCenter';
 import { Paywall } from '../../components/Paywall';
+import { SnoozeSettingsSheet } from '../../components/SnoozeSettingsSheet';
 import { useSubscriptionContext } from '../../components/SubscriptionProvider';
 import { Button } from '../../components/ui/Button';
 import { Colors } from '../../constants/Colors';
@@ -16,9 +17,16 @@ export default function SettingsScreen() {
     const { signOut } = useAuthActions();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const { isPremium, isLoading: subscriptionLoading, customerInfo } = useSubscriptionContext();
+    const {
+        isPremium,
+        isLoading: subscriptionLoading,
+        customerInfo,
+        isDebugPremium,
+        setDebugPremium,
+    } = useSubscriptionContext();
     const [showPaywall, setShowPaywall] = useState(false);
     const [showCustomerCenter, setShowCustomerCenter] = useState(false);
+    const [showSnoozeSettings, setShowSnoozeSettings] = useState(false);
 
     // Get subscription expiration date if available
     const getSubscriptionInfo = () => {
@@ -29,6 +37,14 @@ export default function SettingsScreen() {
             return `Renews ${expDate.toLocaleDateString()}`;
         }
         return 'Active';
+    };
+
+    const handleSnoozePress = () => {
+        if (isPremium) {
+            setShowSnoozeSettings(true);
+        } else {
+            setShowPaywall(true);
+        }
     };
 
     return (
@@ -83,6 +99,22 @@ export default function SettingsScreen() {
                         <Text style={[styles.rowText, { color: colors.text }]}>Notifications</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.row} onPress={handleSnoozePress}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#5856D6' }]}>
+                            <Ionicons name="time" size={20} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>Customize Snooze</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                                Configure notification snooze options
+                            </Text>
+                        </View>
+                        {!isPremium && (
+                            <Ionicons name="lock-closed" size={16} color={colors.textSecondary} style={{ marginRight: 8 }} />
+                        )}
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                    </TouchableOpacity>
                 </View>
 
                 {/* Support Section */}
@@ -99,6 +131,31 @@ export default function SettingsScreen() {
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                     </TouchableOpacity>
                 </View>
+
+                {/* Debug Section - Only in DEV mode */}
+                {__DEV__ && (
+                    <>
+                        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>DEBUG</Text>
+                        <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
+                            <View style={styles.row}>
+                                <View style={[styles.iconContainer, { backgroundColor: '#FF9500' }]}>
+                                    <Ionicons name="bug" size={20} color="#FFFFFF" />
+                                </View>
+                                <View style={styles.rowContent}>
+                                    <Text style={[styles.rowText, { color: colors.text }]}>Simulate Premium</Text>
+                                    <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                                        Test premium features without subscription
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={isDebugPremium}
+                                    onValueChange={(value) => setDebugPremium(value)}
+                                    trackColor={{ false: colors.border, true: colors.tint }}
+                                />
+                            </View>
+                        </View>
+                    </>
+                )}
 
                 <View style={styles.sectionContainer}>
                     <Button
@@ -125,6 +182,12 @@ export default function SettingsScreen() {
             <CustomerCenter
                 visible={showCustomerCenter}
                 onClose={() => setShowCustomerCenter(false)}
+            />
+
+            {/* Snooze Settings Sheet */}
+            <SnoozeSettingsSheet
+                visible={showSnoozeSettings}
+                onClose={() => setShowSnoozeSettings(false)}
             />
         </SafeAreaView>
     );

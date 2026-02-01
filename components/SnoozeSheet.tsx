@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Dimensions,
     Modal,
@@ -13,23 +13,15 @@ import Animated, {
     SlideOutDown
 } from 'react-native-reanimated';
 import { Colors } from '../constants/Colors';
+import {
+    calculateSnoozeMinutes,
+    getSnoozeSettings,
+    SnoozeIconName,
+    SnoozeOption as StoredSnoozeOption,
+} from '../lib/snooze-settings';
 import { haptics } from '../utils/haptics';
 
 const { height } = Dimensions.get('window');
-
-interface SnoozeOption {
-    label: string;
-    minutes: number;
-}
-
-const SNOOZE_OPTIONS: SnoozeOption[] = [
-    { label: '5 minutes', minutes: 5 },
-    { label: '15 minutes', minutes: 15 },
-    { label: '1 hour', minutes: 60 },
-    { label: '3 hours', minutes: 180 },
-    { label: 'Tomorrow 9 AM', minutes: -1 }, // Special case
-    { label: 'Custom', minutes: -2 }, // Special case
-];
 
 interface SnoozeSheetProps {
     visible: boolean;
@@ -44,23 +36,33 @@ export function SnoozeSheet({
     onCustom,
     onClose,
 }: SnoozeSheetProps) {
-    const handleSelect = (option: SnoozeOption) => {
+    const [options, setOptions] = useState<StoredSnoozeOption[]>([]);
+
+    // Load snooze options when sheet opens
+    useEffect(() => {
+        if (visible) {
+            loadOptions();
+        }
+    }, [visible]);
+
+    const loadOptions = async () => {
+        const settings = await getSnoozeSettings();
+        // Include all options, plus a Custom option at the end
+        setOptions(settings.options);
+    };
+
+    const handleSelect = (option: StoredSnoozeOption) => {
         haptics.light();
 
-        if (option.minutes === -2) {
-            onCustom();
-        } else if (option.minutes === -1) {
-            // Tomorrow at 9 AM
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            tomorrow.setHours(9, 0, 0, 0);
-            const minutesUntilTomorrow = Math.floor(
-                (tomorrow.getTime() - Date.now()) / (1000 * 60)
-            );
-            onSelect(minutesUntilTomorrow);
-        } else {
-            onSelect(option.minutes);
-        }
+        // Calculate actual minutes for special types
+        const actualMinutes = calculateSnoozeMinutes(option.minutes);
+        onSelect(actualMinutes);
+        onClose();
+    };
+
+    const handleCustom = () => {
+        haptics.light();
+        onCustom();
         onClose();
     };
 
@@ -88,23 +90,17 @@ export function SnoozeSheet({
                     <Text style={styles.title}>Snooze</Text>
 
                     <View style={styles.options}>
-                        {SNOOZE_OPTIONS.map((option, index) => (
+                        {options.map((option, index) => (
                             <TouchableOpacity
-                                key={index}
+                                key={option.id}
                                 style={[
                                     styles.option,
-                                    index < SNOOZE_OPTIONS.length - 1 && styles.optionBorder,
+                                    index < options.length && styles.optionBorder,
                                 ]}
                                 onPress={() => handleSelect(option)}
                             >
                                 <Ionicons
-                                    name={
-                                        option.minutes === -2
-                                            ? 'create-outline'
-                                            : option.minutes === -1
-                                                ? 'sunny-outline'
-                                                : 'time-outline'
-                                    }
+                                    name={option.icon as SnoozeIconName}
                                     size={24}
                                     color={Colors.light.tint}
                                 />
@@ -116,6 +112,24 @@ export function SnoozeSheet({
                                 />
                             </TouchableOpacity>
                         ))}
+
+                        {/* Custom option always at the end */}
+                        <TouchableOpacity
+                            style={styles.option}
+                            onPress={handleCustom}
+                        >
+                            <Ionicons
+                                name="create-outline"
+                                size={24}
+                                color={Colors.light.tint}
+                            />
+                            <Text style={styles.optionText}>Custom</Text>
+                            <Ionicons
+                                name="chevron-forward"
+                                size={20}
+                                color={Colors.light.textSecondary}
+                            />
+                        </TouchableOpacity>
                     </View>
 
                     <TouchableOpacity style={styles.cancelButton} onPress={onClose}>

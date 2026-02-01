@@ -2,19 +2,37 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import {
+    getEnabledSnoozeOptions,
+    getSnoozeSettings,
+    SnoozeOption,
+} from './snooze-settings';
 
 /**
  * Notification management for reminders
  * Includes interactive actions for Mark Complete and Snooze
  */
 
-// Notification action identifiers
+// Base notification action identifiers
 export const NOTIFICATION_ACTIONS = {
     MARK_COMPLETE: 'mark_complete',
-    SNOOZE_5: 'snooze_5',
-    SNOOZE_15: 'snooze_15',
-    SNOOZE_60: 'snooze_60',
+    // Dynamic snooze actions - these are generated from user settings
+    // Format: snooze_{minutes} or snooze_tomorrow, snooze_morning
 } as const;
+
+// Icon mapping for notification actions (used in button titles)
+export const SNOOZE_ICONS: Record<string, string> = {
+    'time-outline': '⏱️',
+    'alarm-outline': '⏰',
+    'sunny-outline': '☀️',
+    'moon-outline': '🌙',
+    'calendar-outline': '📅',
+    'hourglass-outline': '⏳',
+    'timer-outline': '⏲️',
+};
+
+// Complete action icon
+export const COMPLETE_ICON = '✓';
 
 // Category identifier for reminder notifications
 export const REMINDER_CATEGORY_ID = 'reminder';
@@ -25,43 +43,64 @@ Notifications.setNotificationHandler({
         shouldShowAlert: true,
         shouldPlaySound: true,
         shouldSetBadge: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
     }),
 });
 
 /**
+ * Get the button title for a snooze option (with icon)
+ */
+function getSnoozeButtonTitle(option: SnoozeOption): string {
+    const icon = SNOOZE_ICONS[option.icon] || '⏱️';
+
+    // Shorten labels for notification buttons
+    if (option.minutes === -1) return `${icon} Tomorrow`;
+    if (option.minutes === -2) return `${icon} Morning`;
+    if (option.minutes < 60) return `${icon} ${option.minutes}m`;
+    const hours = Math.floor(option.minutes / 60);
+    return `${icon} ${hours}h`;
+}
+
+/**
  * Set up notification categories with interactive actions
+ * Uses default options if no custom settings exist
  */
 export async function setupNotificationCategories(): Promise<void> {
-    await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY_ID, [
+    const settings = await getSnoozeSettings();
+    await setupDynamicNotificationCategories(settings.options);
+}
+
+/**
+ * Set up notification categories with custom snooze options
+ * @param snoozeOptions - Array of snooze options from user settings
+ */
+export async function setupDynamicNotificationCategories(
+    snoozeOptions: SnoozeOption[]
+): Promise<void> {
+    // Get enabled options (max 3)
+    const enabledOptions = getEnabledSnoozeOptions(snoozeOptions);
+
+    // Build actions array with Complete + enabled snooze options
+    const actions: Notifications.NotificationAction[] = [
         {
             identifier: NOTIFICATION_ACTIONS.MARK_COMPLETE,
-            buttonTitle: '✓ Complete',
+            buttonTitle: `${COMPLETE_ICON} Complete`,
             options: {
                 opensAppToForeground: false,
             },
         },
-        {
-            identifier: NOTIFICATION_ACTIONS.SNOOZE_5,
-            buttonTitle: '5 min',
+        ...enabledOptions.map(option => ({
+            identifier: option.id,
+            buttonTitle: getSnoozeButtonTitle(option),
             options: {
                 opensAppToForeground: false,
             },
-        },
-        {
-            identifier: NOTIFICATION_ACTIONS.SNOOZE_15,
-            buttonTitle: '15 min',
-            options: {
-                opensAppToForeground: false,
-            },
-        },
-        {
-            identifier: NOTIFICATION_ACTIONS.SNOOZE_60,
-            buttonTitle: '1 hour',
-            options: {
-                opensAppToForeground: false,
-            },
-        },
-    ]);
+        })),
+    ];
+
+    await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY_ID, actions);
+    console.log('📱 Notification categories updated with', enabledOptions.length, 'snooze options');
 }
 
 /**
