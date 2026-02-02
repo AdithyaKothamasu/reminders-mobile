@@ -24,4 +24,15 @@ export const api: any = {
         update: "lists:update",
         deleteList: "lists:deleteList",
     },
+    tags: {
+        getByUser: "tags:getByUser",
+        getById: "tags:getById",
+        create: "tags:create",
+        update: "tags:update",
+        deleteTag: "tags:deleteTag",
+        addToReminder: "tags:addToReminder",
+        removeFromReminder: "tags:removeFromReminder",
+        getByReminder: "tags:getByReminder",
+        setTagsForReminder: "tags:setTagsForReminder",
+    },
 } as const;

@@ -17,11 +17,13 @@ import {
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
+import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
 import { getRecurrenceLabel } from '../utils/recurrence-utils';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
 import { useSubscriptionContext } from './SubscriptionProvider';
+import { TagSelector } from './TagSelector';
 import { BottomSheet } from './ui/BottomSheet';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -33,7 +35,7 @@ export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 interface AddReminderSheetProps {
     visible: boolean;
     onClose: () => void;
-    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel; recurrence?: RecurrenceConfig }) => void;
+    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel; recurrence?: RecurrenceConfig; tagIds?: Id<'tags'>[] }) => void;
 }
 
 const priorityOptions: { value: PriorityLevel; label: string; color: string }[] = [
@@ -66,6 +68,9 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
     const [recurrence, setRecurrence] = useState<RecurrenceConfig | null>(null);
     const [showRecurrenceSheet, setShowRecurrenceSheet] = useState(false);
+
+    // Tags state
+    const [selectedTagIds, setSelectedTagIds] = useState<Id<'tags'>[]>([]);
 
     // Accordion state (picker visibility)
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -193,6 +198,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
             dueAt: combinedDueAt,
             priority,
             recurrence: recurrenceEnabled ? recurrence ?? undefined : undefined,
+            tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
         });
 
         resetForm();
@@ -212,6 +218,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setRecurrenceEnabled(false);
         setRecurrence(null);
         setShowRecurrenceSheet(false);
+        setSelectedTagIds([]);
     };
 
     const handleClose = () => {
@@ -437,6 +444,17 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                 thumbColor="#FFFFFF"
                             />
                         </View>
+                    </View>
+                </View>
+
+                {/* Tags Section */}
+                <View style={styles.section}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Tags</Text>
+                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF', padding: 12 }]}>
+                        <TagSelector
+                            selectedTagIds={selectedTagIds}
+                            onTagsChange={setSelectedTagIds}
+                        />
                     </View>
                 </View>
             </ScrollView>

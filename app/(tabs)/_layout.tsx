@@ -6,6 +6,8 @@ import { AddReminderSheet } from '../../components/AddReminderSheet';
 import { CustomTabBar } from '../../components/CustomTabBar';
 import { Colors } from '../../constants/Colors';
 import { useReminders } from '../../hooks/useReminders';
+import { useSetReminderTags } from '../../hooks/useTags';
+import { Id } from '../../lib/api';
 import { haptics } from '../../utils/haptics';
 
 export default function TabLayout() {
@@ -15,6 +17,7 @@ export default function TabLayout() {
 
   const [isAddingReminder, setIsAddingReminder] = useState(false);
   const { createReminder } = useReminders();
+  const { setTagsForReminder } = useSetReminderTags();
 
   const handleAddReminder = async (data: {
     title: string;
@@ -22,14 +25,20 @@ export default function TabLayout() {
     dueAt?: number;
     priority?: 'low' | 'medium' | 'high' | 'urgent';
     recurrence?: any;
+    tagIds?: Id<'tags'>[];
   }) => {
-    await createReminder({
+    const reminderId = await createReminder({
       title: data.title,
       notes: data.notes,
       dueAt: data.dueAt,
       priority: data.priority,
       recurrence: data.recurrence,
     });
+
+    // Sync tags if provided
+    if (data.tagIds && data.tagIds.length > 0 && reminderId) {
+      await setTagsForReminder(reminderId, data.tagIds);
+    }
   };
 
   const handleAddPress = () => {

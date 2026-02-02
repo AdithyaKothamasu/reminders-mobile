@@ -6,10 +6,21 @@ import { Colors, PriorityColors } from '../constants/Colors';
 import { RecurrenceConfig } from '../types/recurrence';
 import { formatDate, isOverdue } from '../utils/date';
 import { haptics } from '../utils/haptics';
+import { TagChip } from './TagChip';
 import { Checkbox } from './ui/Checkbox';
 import { SwipeableRow, SwipeAction } from './ui/SwipeableRow';
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
+
+/**
+ * Simplified Tag type for display purposes
+ * Uses string _id to avoid type conflicts with full backend Tag type
+ */
+export interface Tag {
+    _id: string;
+    name: string;
+    color?: string;
+}
 
 export interface Reminder {
     _id: string;
@@ -23,6 +34,7 @@ export interface Reminder {
     clientId?: string;
     listId?: string;
     listColor?: string;
+    tags?: Tag[];
 }
 
 interface ReminderItemProps {
@@ -136,6 +148,25 @@ export function ReminderItem({
                             {formatDate(reminder.dueAt)}
                         </Text>
                     )}
+
+                    {/* Tags Display */}
+                    {reminder.tags && reminder.tags.length > 0 && (
+                        <View style={styles.tagsContainer}>
+                            {reminder.tags.slice(0, 3).map((tag: Tag) => (
+                                <TagChip
+                                    key={tag._id}
+                                    name={tag.name}
+                                    color={tag.color}
+                                    size="small"
+                                />
+                            ))}
+                            {reminder.tags.length > 3 && (
+                                <Text style={[styles.moreTagsText, { color: colors.textSecondary }]}>
+                                    +{reminder.tags.length - 3}
+                                </Text>
+                            )}
+                        </View>
+                    )}
                 </View>
 
                 {hasPriority && (
@@ -186,5 +217,17 @@ const styles = StyleSheet.create({
     },
     priorityContainer: {
         marginRight: 8,
+    },
+    tagsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 4,
+        marginTop: 4,
+    },
+    moreTagsText: {
+        fontSize: 12,
+        fontWeight: '500',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
     },
 });

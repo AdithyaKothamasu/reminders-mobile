@@ -17,11 +17,15 @@ import {
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
+import { useSetReminderTags } from '../hooks/useTags';
+import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
 import { getRecurrenceLabel } from '../utils/recurrence-utils';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
+import { Tag } from './ReminderItem';
 import { useSubscriptionContext } from './SubscriptionProvider';
+import { TagSelector } from './TagSelector';
 import { BottomSheet } from './ui/BottomSheet';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -41,13 +45,14 @@ export interface ReminderData {
     recurrence?: RecurrenceConfig;
     clientId?: string;
     listId?: string;
+    tags?: Tag[];
 }
 
 interface EditReminderSheetProps {
     visible: boolean;
     reminder: ReminderData | null;
     onClose: () => void;
-    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel; recurrence?: RecurrenceConfig }) => void;
+    onSave: (data: { title: string; notes?: string; dueAt?: number; priority?: PriorityLevel; recurrence?: RecurrenceConfig; tagIds?: Id<'tags'>[] }) => void;
     onDelete: () => void;
 }
 
@@ -64,6 +69,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
     const isDark = colorScheme === 'dark';
     const router = useRouter();
     const { isPremium } = useSubscriptionContext();
+    const { setTagsForReminder } = useSetReminderTags();
 
     const [title, setTitle] = useState('');
     const [notes, setNotes] = useState('');
@@ -81,6 +87,9 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
     const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
     const [recurrence, setRecurrence] = useState<RecurrenceConfig | null>(null);
     const [showRecurrenceSheet, setShowRecurrenceSheet] = useState(false);
+
+    // Tags state
+    const [selectedTagIds, setSelectedTagIds] = useState<Id<'tags'>[]>([]);
 
     // Accordion state (picker visibility)
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -121,6 +130,13 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                 setRecurrenceEnabled(false);
             }
             setShowRecurrenceSheet(false);
+
+            // Initialize tags
+            if (reminder.tags && reminder.tags.length > 0) {
+                setSelectedTagIds(reminder.tags.map((tag: Tag) => tag._id));
+            } else {
+                setSelectedTagIds([]);
+            }
         }
     }, [reminder, visible]);
 
@@ -240,7 +256,13 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
             dueAt: combinedDueAt,
             priority,
             recurrence: recurrenceEnabled ? recurrence ?? undefined : undefined,
+            tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
         });
+
+        // Sync tags for this reminder
+        if (reminder?._id) {
+            setTagsForReminder(reminder._id as Id<'reminders'>, selectedTagIds);
+        }
 
         onClose();
     };
@@ -470,6 +492,17 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                                 thumbColor="#FFFFFF"
                             />
                         </View>
+                    </View>
+                </View>
+
+                {/* Tags Section */}
+                <View style={styles.section}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Tags</Text>
+                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF', padding: 12 }]}>
+                        <TagSelector
+                            selectedTagIds={selectedTagIds}
+                            onTagsChange={setSelectedTagIds}
+                        />
                     </View>
                 </View>
 

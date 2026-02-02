@@ -33,7 +33,7 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
 
     const inAuthGroup = segments[0] === 'auth';
 
-    console.log('🔐 Route Check:', { isAuthenticated, inAuthGroup, segments });
+    // console.log('🔐 Route Check:', { isAuthenticated, inAuthGroup, segments });
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to sign-in if not authenticated and not already on auth screen
@@ -53,7 +53,7 @@ function InitialLayout() {
   useNotificationActions();
 
   // Debug logging
-  console.log('🔐 Auth State:', { isLoading, isAuthenticated });
+  // console.log('🔐 Auth State:', { isLoading, isAuthenticated });
 
   // Initialize notifications once authenticated
   useEffect(() => {
