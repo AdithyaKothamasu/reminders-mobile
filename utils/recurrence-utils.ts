@@ -7,21 +7,63 @@ import { RecurrenceConfig, RecurrencePattern } from '../types/recurrence';
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
+// Patterns available in free tier
+export const FREE_PATTERNS: RecurrencePattern[] = ["daily", "weekly", "monthly", "yearly"];
+
+// Patterns that require premium
+export const PREMIUM_PATTERNS: RecurrencePattern[] = ["weekdays", "biweekly", "custom"];
+
 export interface PatternOption {
     label: string;
     value: RecurrencePattern;
     icon: string;
+    isPremium: boolean;
 }
 
 export const PATTERN_OPTIONS: PatternOption[] = [
-    { label: "Daily", value: "daily", icon: "today" },
-    { label: "Weekdays", value: "weekdays", icon: "briefcase" },
-    { label: "Weekly", value: "weekly", icon: "calendar" },
-    { label: "Every 2 Weeks", value: "biweekly", icon: "calendar-outline" },
-    { label: "Monthly", value: "monthly", icon: "calendar-number" },
-    { label: "Yearly", value: "yearly", icon: "gift" },
-    { label: "Custom...", value: "custom", icon: "options" },
+    { label: "Daily", value: "daily", icon: "today", isPremium: false },
+    { label: "Weekdays", value: "weekdays", icon: "briefcase", isPremium: true },
+    { label: "Weekly", value: "weekly", icon: "calendar", isPremium: false },
+    { label: "Every 2 Weeks", value: "biweekly", icon: "calendar-outline", isPremium: true },
+    { label: "Monthly", value: "monthly", icon: "calendar-number", isPremium: false },
+    { label: "Yearly", value: "yearly", icon: "gift", isPremium: false },
+    { label: "Custom...", value: "custom", icon: "options", isPremium: true },
 ];
+
+/**
+ * Check if a pattern requires premium
+ */
+export function isPremiumPattern(pattern: RecurrencePattern): boolean {
+    return PREMIUM_PATTERNS.includes(pattern);
+}
+
+/**
+ * Check if a full recurrence config requires premium
+ * Premium is required for:
+ * - Premium patterns (weekdays, biweekly, custom)
+ * - Weekly with multiple days selected
+ * - End type other than "never" (date or count)
+ */
+export function isPremiumRecurrence(config: RecurrenceConfig | null | undefined): boolean {
+    if (!config) return false;
+
+    // Check if pattern is premium
+    if (isPremiumPattern(config.pattern)) {
+        return true;
+    }
+
+    // Weekly with multiple days is premium
+    if (config.pattern === "weekly" && config.daysOfWeek && config.daysOfWeek.length > 1) {
+        return true;
+    }
+
+    // End type other than "never" is premium
+    if (config.endType !== "never") {
+        return true;
+    }
+
+    return false;
+}
 
 export const END_TYPE_OPTIONS = [
     { label: "Never", value: "never" as const },

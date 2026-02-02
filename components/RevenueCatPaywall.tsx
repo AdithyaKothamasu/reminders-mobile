@@ -104,12 +104,12 @@ export async function presentPaywallWithOffering(offeringIdentifier: string): Pr
  */
 export async function presentPaywallIfNeeded(): Promise<PAYWALL_RESULT> {
     try {
-        const result = await RevenueCatUI.presentPaywallIfNeeded({
-            requiredEntitlementIdentifier: 'Reminders Pro',
-        });
+        console.log('🎁 Presenting paywall...');
+        const result = await RevenueCatUI.presentPaywall();
+        console.log('🎁 Paywall result:', result);
         return result;
     } catch (error) {
-        console.error('Error presenting paywall:', error);
+        console.error('❌ Error presenting paywall:', error);
         return PAYWALL_RESULT.ERROR;
     }
 }

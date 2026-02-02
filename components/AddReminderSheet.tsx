@@ -1,6 +1,7 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
     Keyboard,
@@ -20,6 +21,7 @@ import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
 import { getRecurrenceLabel } from '../utils/recurrence-utils';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
+import { useSubscriptionContext } from './SubscriptionProvider';
 import { BottomSheet } from './ui/BottomSheet';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -45,6 +47,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
     const isDark = colorScheme === 'dark';
+    const router = useRouter();
+    const { isPremium } = useSubscriptionContext();
 
     const [title, setTitle] = useState('');
     const [notes, setNotes] = useState('');
@@ -443,6 +447,12 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 value={recurrence}
                 onClose={handleRecurrenceClose}
                 onSave={handleRecurrenceSave}
+                isPremium={isPremium}
+                onUpgrade={() => {
+                    setShowRecurrenceSheet(false);
+                    onClose();
+                    router.push('/(tabs)/settings');
+                }}
             />
         </BottomSheet>
     );

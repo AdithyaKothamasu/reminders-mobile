@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useEffect, useState } from 'react';
 import {
+    Alert,
     Keyboard,
     LayoutAnimation,
     Platform,
@@ -23,6 +24,7 @@ import {
     PATTERN_OPTIONS,
     getDefaultRecurrence,
     getRecurrenceLabel,
+    isPremiumPattern,
 } from '../utils/recurrence-utils';
 import { BottomSheet } from './ui/BottomSheet';
 
@@ -35,6 +37,8 @@ interface RecurrenceSettingsSheetProps {
     value: RecurrenceConfig | null;
     onClose: () => void;
     onSave: (recurrence: RecurrenceConfig) => void;
+    isPremium?: boolean;
+    onUpgrade?: () => void;
 }
 
 const INTERVAL_UNITS: { label: string; value: IntervalUnit }[] = [
@@ -49,6 +53,8 @@ export function RecurrenceSettingsSheet({
     value,
     onClose,
     onSave,
+    isPremium = false,
+    onUpgrade,
 }: RecurrenceSettingsSheetProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
@@ -90,7 +96,25 @@ export function RecurrenceSettingsSheet({
         }
     }, [visible, value]);
 
+    const showUpgradeAlert = (feature: string) => {
+        haptics.warning();
+        Alert.alert(
+            'Premium Feature',
+            `${feature} is available with Premium. Upgrade to unlock all advanced recurring options.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Upgrade', onPress: onUpgrade },
+            ]
+        );
+    };
+
     const handlePatternSelect = (newPattern: RecurrencePattern) => {
+        // Check if pattern requires premium
+        if (!isPremium && isPremiumPattern(newPattern)) {
+            showUpgradeAlert(PATTERN_OPTIONS.find(p => p.value === newPattern)?.label || 'This option');
+            return;
+        }
+
         haptics.selection();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setPattern(newPattern);
@@ -114,11 +138,22 @@ export function RecurrenceSettingsSheet({
                 setDaysOfWeek(daysOfWeek.filter(d => d !== dayIndex));
             }
         } else {
+            // For free users with weekly pattern, only allow single day selection
+            if (!isPremium && pattern === 'weekly' && daysOfWeek.length >= 1) {
+                showUpgradeAlert('Selecting multiple days');
+                return;
+            }
             setDaysOfWeek([...daysOfWeek, dayIndex].sort());
         }
     };
 
     const handleEndTypeChange = (newEndType: EndType) => {
+        // End date and count are premium features
+        if (!isPremium && newEndType !== 'never') {
+            showUpgradeAlert(newEndType === 'date' ? 'End on date' : 'End after count');
+            return;
+        }
+
         haptics.selection();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setEndType(newEndType);
@@ -216,10 +251,17 @@ export function RecurrenceSettingsSheet({
                                         <Text style={[styles.patternLabel, { color: colors.text }]}>
                                             {option.label}
                                         </Text>
+                                        {option.isPremium && !isPremium && (
+                                            <View style={styles.premiumBadge}>
+                                                <Ionicons name="lock-closed" size={12} color="#FFD700" />
+                                            </View>
+                                        )}
                                     </View>
-                                    {pattern === option.value && (
+                                    {pattern === option.value ? (
                                         <Ionicons name="checkmark" size={22} color={colors.tint} />
-                                    )}
+                                    ) : option.isPremium && !isPremium ? (
+                                        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                    ) : null}
                                 </TouchableOpacity>
                                 {index < PATTERN_OPTIONS.length - 1 && (
                                     <View
@@ -269,6 +311,11 @@ export function RecurrenceSettingsSheet({
                                 </TouchableOpacity>
                             ))}
                         </View>
+                        {!isPremium && pattern === 'weekly' && (
+                            <Text style={[styles.premiumHint, { color: colors.textSecondary }]}>
+                                <Ionicons name="lock-closed" size={11} color="#FFD700" /> Premium unlocks multiple days
+                            </Text>
+                        )}
                     </View>
                 )}
 
@@ -337,9 +384,16 @@ export function RecurrenceSettingsSheet({
                                     style={styles.endTypeItem}
                                     onPress={() => handleEndTypeChange(option.value)}
                                 >
-                                    <Text style={[styles.endTypeLabel, { color: colors.text }]}>
-                                        {option.label}
-                                    </Text>
+                                    <View style={styles.endTypeLabelContainer}>
+                                        <Text style={[styles.endTypeLabel, { color: colors.text }]}>
+                                            {option.label}
+                                        </Text>
+                                        {option.value !== 'never' && !isPremium && (
+                                            <View style={styles.premiumBadge}>
+                                                <Ionicons name="lock-closed" size={12} color="#FFD700" />
+                                            </View>
+                                        )}
+                                    </View>
                                     <View style={styles.endTypeRight}>
                                         {option.value === 'date' && endType === 'date' && (
                                             <TouchableOpacity onPress={toggleEndDatePicker}>
@@ -362,9 +416,11 @@ export function RecurrenceSettingsSheet({
                                                 </Text>
                                             </View>
                                         )}
-                                        {endType === option.value && (
+                                        {endType === option.value ? (
                                             <Ionicons name="checkmark" size={22} color={colors.tint} />
-                                        )}
+                                        ) : option.value !== 'never' && !isPremium ? (
+                                            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                        ) : null}
                                     </View>
                                 </TouchableOpacity>
                                 {index < END_TYPE_OPTIONS.length - 1 && (
@@ -481,6 +537,13 @@ const styles = StyleSheet.create({
     patternLabel: {
         fontSize: 17,
     },
+    premiumBadge: {
+        marginLeft: 6,
+        backgroundColor: 'rgba(255, 215, 0, 0.15)',
+        borderRadius: 10,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+    },
     separator: {
         height: StyleSheet.hairlineWidth,
         marginLeft: 56,
@@ -489,6 +552,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         gap: 8,
+    },
+    premiumHint: {
+        fontSize: 12,
+        marginTop: 8,
+        textAlign: 'center',
     },
     dayButton: {
         width: 42,
@@ -543,6 +611,11 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         paddingHorizontal: 16,
         minHeight: 48,
+    },
+    endTypeLabelContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
     },
     endTypeLabel: {
         fontSize: 17,
