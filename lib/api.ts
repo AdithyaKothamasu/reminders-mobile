@@ -35,4 +35,13 @@ export const api: any = {
         getByReminder: "tags:getByReminder",
         setTagsForReminder: "tags:setTagsForReminder",
     },
+    subtasks: {
+        create: "subtasks:create",
+        update: "subtasks:update",
+        toggleComplete: "subtasks:toggleComplete",
+        deleteSubtask: "subtasks:deleteSubtask",
+        getByReminder: "subtasks:getByReminder",
+        reorder: "subtasks:reorder",
+        bulkToggle: "subtasks:bulkToggle",
+    },
 } as const;

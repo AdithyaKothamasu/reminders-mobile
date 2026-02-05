@@ -10,7 +10,9 @@ import {
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
+import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
+import { SubtaskList } from './SubtaskList';
 import { BottomSheet } from './ui/BottomSheet';
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
@@ -184,6 +186,14 @@ export function ReminderDetailSheet({
                         </View>
                     </View>
                 )}
+
+                {/* Subtasks */}
+                <View style={[styles.card, { backgroundColor: cardBackground }]}>
+                    <SubtaskList
+                        mode="remote"
+                        reminderId={reminder._id as Id<'reminders'>}
+                    />
+                </View>
 
                 {/* Actions */}
                 <View style={styles.actions}>

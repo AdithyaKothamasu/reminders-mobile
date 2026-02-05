@@ -29,6 +29,7 @@ export interface CreateReminderInput {
     priority?: PriorityLevel;
     isRecurring?: boolean;
     recurrence?: RecurrenceConfig;
+    subtasks?: { title: string; isCompleted?: boolean }[];
 }
 
 export interface UpdateReminderInput {
@@ -63,7 +64,7 @@ export function useReminders(listId?: Id<'lists'>) {
         async (input: CreateReminderInput) => {
             const metadata = createSyncMetadata();
             // Destructure to exclude isRecurring which backend doesn't accept
-            const { isRecurring, ...inputWithoutIsRecurring } = input;
+            const { isRecurring, subtasks, ...inputWithoutIsRecurring } = input;
 
             // Schedule local notification if dueAt is set
             if (input.dueAt) {
@@ -83,6 +84,8 @@ export function useReminders(listId?: Id<'lists'>) {
                 priority: input.priority ?? 'low',
                 recurrence: input.recurrence,
                 isCompleted: false,
+                // Pass subtasks for atomic creation
+                subtasks: subtasks?.map(s => ({ title: s.title, isCompleted: s.isCompleted })),
             });
         },
         [createMutation]

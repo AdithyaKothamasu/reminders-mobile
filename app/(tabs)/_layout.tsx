@@ -26,13 +26,16 @@ export default function TabLayout() {
     priority?: 'low' | 'medium' | 'high' | 'urgent';
     recurrence?: any;
     tagIds?: Id<'tags'>[];
+    subtasks?: { title: string; isCompleted: boolean }[];
   }) => {
+    // Create reminder with subtasks atomically
     const reminderId = await createReminder({
       title: data.title,
       notes: data.notes,
       dueAt: data.dueAt,
       priority: data.priority,
       recurrence: data.recurrence,
+      subtasks: data.subtasks,
     });
 
     // Sync tags if provided

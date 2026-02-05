@@ -24,6 +24,7 @@ import { haptics } from '../utils/haptics';
 import { getRecurrenceLabel } from '../utils/recurrence-utils';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
 import { Tag } from './ReminderItem';
+import { SubtaskList } from './SubtaskList';
 import { useSubscriptionContext } from './SubscriptionProvider';
 import { TagSelector } from './TagSelector';
 import { BottomSheet } from './ui/BottomSheet';
@@ -502,6 +503,17 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                         <TagSelector
                             selectedTagIds={selectedTagIds}
                             onTagsChange={setSelectedTagIds}
+                        />
+                    </View>
+                </View>
+
+                {/* Subtasks Section */}
+                <View style={styles.section}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Subtasks</Text>
+                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF', padding: 12 }]}>
+                        <SubtaskList
+                            mode="remote"
+                            reminderId={reminder._id as Id<'reminders'>}
                         />
                     </View>
                 </View>
