@@ -9,9 +9,10 @@ import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
-import { LoadingDots } from '../components/ui/LoadingDots';
 import { SubscriptionProvider } from '../components/SubscriptionProvider';
+import { LoadingDots } from '../components/ui/LoadingDots';
 import { useNotificationActions } from '../hooks/useNotificationActions';
+import { ToastProvider } from '../hooks/useToast';
 import { requestNotificationPermissions } from '../lib/notifications';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
@@ -109,8 +110,10 @@ export default function RootLayout() {
       <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <SubscriptionProvider>
-            <InitialLayout />
-            <StatusBar style="auto" />
+            <ToastProvider>
+              <InitialLayout />
+              <StatusBar style="auto" />
+            </ToastProvider>
           </SubscriptionProvider>
         </ThemeProvider>
       </ConvexAuthProvider>

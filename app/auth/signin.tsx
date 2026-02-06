@@ -99,6 +99,8 @@ export default function SignInScreen() {
                             value={otp}
                             onChangeText={setOtp}
                             keyboardType="number-pad"
+                            textContentType='oneTimeCode'
+                            autoComplete='sms-otp'
                             maxLength={6}
                             autoFocus
                         />

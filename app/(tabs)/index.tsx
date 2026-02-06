@@ -13,14 +13,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddButton } from '../../components/AddButton';
 import { DockBar, DockCategory } from '../../components/DockBar';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
-import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, Tag } from '../../components/ReminderItem';
-import { useAddReminder } from '../../hooks/useAddReminder';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
+import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
+import { useAddReminder } from '../../hooks/useAddReminder';
 import { useReminders } from '../../hooks/useReminders';
 import { useTags } from '../../hooks/useTags';
-import { Colors } from '../../constants/Colors';
 
 // Title mapping for categories
 const CATEGORY_TITLES: Record<DockCategory, string> = {
@@ -156,7 +156,7 @@ export default function RemindersScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
 
-  const { openAddSheet } = useAddReminder();
+  const { openAddSheet, isAddingReminder } = useAddReminder();
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
   const { tags } = useTags();
 
@@ -397,7 +397,7 @@ export default function RemindersScreen() {
       />
 
       {/* Add Button (FAB) */}
-      <AddButton onPress={openAddSheet} />
+      <AddButton onPress={openAddSheet} isActive={isAddingReminder} />
 
       {/* Dock Bar */}
       <DockBar

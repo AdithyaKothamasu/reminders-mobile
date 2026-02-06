@@ -1,28 +1,69 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
     Platform,
+    Pressable,
     StyleSheet,
 } from 'react-native';
-import { HapticTouchable } from './ui/HapticTouchable';
+import Animated, {
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
+} from 'react-native-reanimated';
+import { haptics } from '../utils/haptics';
 
 interface AddButtonProps {
     onPress: () => void;
+    isActive?: boolean;
 }
 
-export function AddButton({ onPress }: AddButtonProps) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+export function AddButton({ onPress, isActive = false }: AddButtonProps) {
+    const rotation = useSharedValue(0);
+    const scale = useSharedValue(1);
+
+    useEffect(() => {
+        rotation.value = withSpring(isActive ? 45 : 0, {
+            damping: 12,
+            stiffness: 180,
+        });
+    }, [isActive, rotation]);
+
+    const animatedIconStyle = useAnimatedStyle(() => ({
+        transform: [{ rotate: `${rotation.value}deg` }],
+    }));
+
+    const animatedButtonStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+    }));
+
+    const handlePressIn = () => {
+        scale.value = withSpring(0.92, { damping: 15, stiffness: 300 });
+    };
+
+    const handlePressOut = () => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+    };
+
+    const handlePress = () => {
+        haptics.light();
+        onPress();
+    };
+
     return (
-        <HapticTouchable
-            style={styles.button}
-            onPress={onPress}
-            activeOpacity={0.85}
-            hapticEvent="light"
+        <AnimatedPressable
+            style={[styles.button, animatedButtonStyle]}
+            onPress={handlePress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
             accessibilityRole="button"
-            accessibilityLabel="Add reminder"
-            accessibilityHint="Opens the new reminder form"
+            accessibilityLabel="Add new reminder"
         >
-            <Ionicons name="add" size={26} color="#FFFFFF" />
-        </HapticTouchable>
+            <Animated.View style={animatedIconStyle}>
+                <Ionicons name="add" size={28} color="#FFFFFF" />
+            </Animated.View>
+        </AnimatedPressable>
     );
 }
 
@@ -34,7 +75,7 @@ const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: 26,
-        backgroundColor: '#18181b', // Updated to match new design language
+        backgroundColor: '#18181b',
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 40,
