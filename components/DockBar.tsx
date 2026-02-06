@@ -13,7 +13,7 @@ import { Tag } from '../hooks/useTags';
 // Category types for the dock (left side - single select)
 export type DockCategory = 'all' | 'today' | 'scheduled' | 'recurring' | 'completed';
 
-// Category configuration matching HTML design
+// Category configuration
 const CATEGORIES: {
     id: DockCategory;
     icon: keyof typeof Ionicons.glyphMap;
@@ -44,87 +44,86 @@ export function DockBar({
     onTagToggle,
     onAddTag,
 }: DockBarProps) {
+    const hasTags = tags.length > 0 || onAddTag;
+
     return (
         <View style={styles.container}>
-            {/* Blur background for iOS */}
-            {Platform.OS === 'ios' ? (
-                <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
-            ) : null}
+            <View style={styles.dockPill}>
+                {/* Blur background for iOS */}
+                {Platform.OS === 'ios' && (
+                    <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                )}
+                <View style={styles.backgroundOverlay} />
 
-            {/* Background overlay matching HTML: bg-white/80 */}
-            <View style={styles.backgroundOverlay} />
+                <View style={styles.content}>
+                    {/* Categories Section */}
+                    <View style={styles.categoriesSection}>
+                        {CATEGORIES.map((category) => {
+                            const isActive = activeCategory === category.id;
+                            return (
+                                <TouchableOpacity
+                                    key={category.id}
+                                    style={[
+                                        styles.iconButton,
+                                        isActive && styles.iconButtonActive,
+                                    ]}
+                                    onPress={() => onCategoryChange(category.id)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons
+                                        name={isActive ? category.activeIcon : category.icon}
+                                        size={20}
+                                        color={isActive ? '#FFFFFF' : '#6b7280'}
+                                    />
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
 
-            <View style={styles.content}>
-                {/* Left Section - Categories (clickable, single select) */}
-                <View style={styles.categoriesSection}>
-                    {CATEGORIES.map((category) => {
-                        const isActive = activeCategory === category.id;
-                        return (
-                            <TouchableOpacity
-                                key={category.id}
-                                style={[
-                                    styles.dockItem,
-                                    isActive && styles.dockItemActive,
-                                ]}
-                                onPress={() => onCategoryChange(category.id)}
-                                activeOpacity={0.7}
-                            >
-                                <Ionicons
-                                    name={isActive ? category.activeIcon : category.icon}
-                                    size={20}
-                                    color={isActive ? '#FFFFFF' : '#71717a'}
-                                />
-                                {/* Active indicator dot */}
-                                {isActive && <View style={styles.activeIndicatorDot} />}
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
+                    {/* Divider */}
+                    {hasTags && <View style={styles.divider} />}
 
-                {/* Divider - matching HTML: w-[1px] h-8 bg-gray-200 mx-2 */}
-                <View style={styles.divider} />
-
-                {/* Right Section - Tags (selectable, multi-select) */}
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.tagsSection}
-                    contentContainerStyle={styles.tagsScrollContent}
-                >
-                    {tags.map((tag) => {
-                        const isActive = selectedTags.includes(tag._id);
-                        return (
-                            <TouchableOpacity
-                                key={tag._id}
-                                style={[
-                                    styles.tagItem,
-                                    isActive ? styles.tagItemActive : styles.tagItemInactive,
-                                ]}
-                                onPress={() => onTagToggle(tag._id)}
-                                activeOpacity={0.7}
-                            >
-                                <Ionicons
-                                    name="pricetag-outline"
-                                    size={20}
-                                    color={isActive ? '#18181b' : '#a1a1aa'}
-                                />
-                                {/* Active indicator dot for tags */}
-                                {isActive && <View style={styles.tagActiveDot} />}
-                            </TouchableOpacity>
-                        );
-                    })}
-
-                    {/* Add Tag Button - matching HTML: border-dashed */}
-                    {onAddTag && (
-                        <TouchableOpacity
-                            style={styles.addTagButton}
-                            onPress={onAddTag}
-                            activeOpacity={0.7}
+                    {/* Tags Section */}
+                    {hasTags && (
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            style={styles.tagsSection}
+                            contentContainerStyle={styles.tagsContent}
                         >
-                            <Ionicons name="add" size={20} color="#d1d5db" />
-                        </TouchableOpacity>
+                            {tags.map((tag) => {
+                                const isActive = selectedTags.includes(tag._id);
+                                return (
+                                    <TouchableOpacity
+                                        key={tag._id}
+                                        style={[
+                                            styles.tagButton,
+                                            isActive && styles.tagButtonActive,
+                                        ]}
+                                        onPress={() => onTagToggle(tag._id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons
+                                            name={isActive ? 'pricetag' : 'pricetag-outline'}
+                                            size={16}
+                                            color={isActive ? '#18181b' : '#9ca3af'}
+                                        />
+                                    </TouchableOpacity>
+                                );
+                            })}
+
+                            {onAddTag && (
+                                <TouchableOpacity
+                                    style={styles.addTagButton}
+                                    onPress={onAddTag}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="add" size={16} color="#d1d5db" />
+                                </TouchableOpacity>
+                            )}
+                        </ScrollView>
                     )}
-                </ScrollView>
+                </View>
             </View>
         </View>
     );
@@ -133,135 +132,101 @@ export function DockBar({
 const styles = StyleSheet.create({
     container: {
         position: 'absolute',
-        bottom: 24,
+        bottom: 34,
         left: 0,
         right: 0,
         alignItems: 'center',
         zIndex: 50,
+        paddingHorizontal: 16,
     },
-    backgroundOverlay: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        // Matching HTML: bg-white/80 backdrop-blur-xl border border-white/40 shadow rounded-3xl ring-1 ring-black/5
-        backgroundColor: Platform.OS === 'ios'
-            ? 'rgba(255, 255, 255, 0.8)'
-            : 'rgba(255, 255, 255, 0.95)',
-        borderRadius: 24,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.4)',
-        // Shadow matching HTML: shadow-[0_20px_40px_-12px_rgba(0,0,0,0.1)]
+    dockPill: {
+        borderRadius: 28,
+        overflow: 'hidden',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
-                shadowOffset: { width: 0, height: 20 },
-                shadowOpacity: 0.1,
-                shadowRadius: 40,
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.12,
+                shadowRadius: 24,
             },
             android: {
-                elevation: 16,
+                elevation: 12,
             },
         }),
     },
+    backgroundOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: Platform.OS === 'ios'
+            ? 'rgba(255, 255, 255, 0.75)'
+            : 'rgba(255, 255, 255, 0.92)',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.5)',
+    },
     content: {
-        height: 72, // Matching HTML: h-[72px]
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 8, // Matching HTML: p-2
-        gap: 6, // Matching HTML: gap-1.5
+        paddingHorizontal: 6,
+        paddingVertical: 6,
     },
     categoriesSection: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6, // Matching HTML: gap-1.5
+        gap: 2,
     },
-    dockItem: {
-        width: 48, // Matching HTML: w-12 h-12
-        height: 48,
-        borderRadius: 16, // Matching HTML: rounded-2xl
+    iconButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        position: 'relative',
     },
-    dockItemActive: {
-        // Matching HTML: .dock-item-active
+    iconButtonActive: {
         backgroundColor: '#18181b',
         ...Platform.select({
             ios: {
-                shadowColor: '#000',
+                shadowColor: '#18181b',
                 shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
             },
             android: {
-                elevation: 4,
+                elevation: 6,
             },
         }),
     },
-    activeIndicatorDot: {
-        position: 'absolute',
-        bottom: -1,
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: 'rgba(0, 0, 0, 0.2)',
-    },
     divider: {
-        // Matching HTML: w-[1px] h-8 bg-gray-200 mx-2
         width: 1,
-        height: 32,
-        backgroundColor: '#e5e7eb',
+        height: 28,
+        backgroundColor: 'rgba(0, 0, 0, 0.08)',
         marginHorizontal: 8,
     },
     tagsSection: {
-        maxWidth: 180,
+        maxWidth: 140,
     },
-    tagsScrollContent: {
+    tagsContent: {
+        flexDirection: 'row',
         alignItems: 'center',
-        gap: 6, // Matching HTML: gap-1.5
-        paddingRight: 8,
+        gap: 4,
     },
-    tagItem: {
-        // Matching HTML: w-12 h-12 rounded-2xl border-2
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        borderWidth: 2,
+    tagButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
-        position: 'relative',
+        backgroundColor: 'rgba(0, 0, 0, 0.03)',
     },
-    tagItemActive: {
-        // Matching HTML: .tag-active
-        borderColor: '#18181b',
+    tagButtonActive: {
         backgroundColor: '#e4e4e7',
     },
-    tagItemInactive: {
-        // Matching HTML: .tag-inactive
-        borderColor: '#e4e4e7',
-        backgroundColor: 'transparent',
-    },
-    tagActiveDot: {
-        // Matching HTML: absolute right-2.5 top-2.5 w-1.5 h-1.5 rounded-full bg-gray-900
-        position: 'absolute',
-        right: 10,
-        top: 10,
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#18181b',
-    },
     addTagButton: {
-        // Matching HTML: border-2 border-dashed border-gray-300
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        borderWidth: 2,
-        borderStyle: 'dashed',
-        borderColor: '#d1d5db',
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: '#d1d5db',
     },
 });
