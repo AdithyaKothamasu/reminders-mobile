@@ -10,7 +10,6 @@ import Animated, {
     withSpring,
     withTiming,
 } from 'react-native-reanimated';
-import { Colors } from '../../constants/Colors';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -36,7 +35,6 @@ export const BottomSheet = ({
     height,
 }: BottomSheetProps) => {
     const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
     const isDark = colorScheme === 'dark';
 
     const sheetHeight = height || SCREEN_HEIGHT * 0.8;

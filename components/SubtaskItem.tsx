@@ -51,7 +51,7 @@ export function SubtaskItem({
             damping: 15,
             stiffness: 150,
         });
-    }, [isCompleted]);
+    }, [isCompleted, progress]);
 
     useEffect(() => {
         setEditedTitle(title);

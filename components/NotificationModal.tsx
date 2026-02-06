@@ -62,7 +62,7 @@ export function NotificationModal({
             scale.value = withTiming(0, { duration: 200 });
             opacity.value = withTiming(0, { duration: 200 });
         }
-    }, [visible]);
+    }, [visible, scale, opacity]);
 
     const animatedCardStyle = useAnimatedStyle(() => {
         return {

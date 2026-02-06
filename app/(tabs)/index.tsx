@@ -1,44 +1,246 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AddButton } from '../../components/AddButton';
+import { DockBar, DockCategory } from '../../components/DockBar';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
-import { Reminder, ReminderItem, Tag } from '../../components/ReminderItem';
-import { SmartListType } from '../../components/SmartListCard';
-import { SmartListsGrid } from '../../components/SmartListsGrid';
-import { TagChip } from '../../components/TagChip';
-import { Colors } from '../../constants/Colors';
-import { useReminders, useSmartListCounts } from '../../hooks/useReminders';
-import { Tag as FullTag, useTags } from '../../hooks/useTags';
+import { Reminder, Tag } from '../../components/ReminderItem';
+import { useAddReminder } from '../../hooks/useAddReminder';
+import { useReminders } from '../../hooks/useReminders';
+import { useTags } from '../../hooks/useTags';
+import { haptics } from '../../utils/haptics';
+
+// Title mapping for categories
+const CATEGORY_TITLES: Record<DockCategory, string> = {
+  all: 'All Reminders',
+  today: "Today's Plan",
+  scheduled: 'Scheduled',
+  recurring: 'Recurring',
+  completed: 'Completed',
+};
+
+// Timeline-style reminder item matching HTML design
+function TimelineReminderItem({
+  reminder,
+  onToggleComplete,
+  onPress,
+}: {
+  reminder: Reminder;
+  onToggleComplete: (reminder: Reminder) => void;
+  onPress: (reminder: Reminder) => void;
+}) {
+  const isCompleted = reminder.isCompleted;
+
+  // Format due time
+  const formatDueTime = (dueAt?: number) => {
+    if (!dueAt) return null;
+    const date = new Date(dueAt);
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+
+    if (isToday) {
+      return `Due ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+    }
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  // Check if due soon (within 2 hours)
+  const isDueSoon = reminder.dueAt && !isCompleted &&
+    reminder.dueAt - Date.now() < 2 * 60 * 60 * 1000 &&
+    reminder.dueAt > Date.now();
+
+  // Get badge text
+  const getBadge = () => {
+    if (reminder.recurrence) return 'RECURRING';
+    if (reminder.dueAt) return 'SCHEDULED';
+    return null;
+  };
+
+  const badge = getBadge();
+  const dueTimeText = formatDueTime(reminder.dueAt);
+
+  return (
+    <TouchableOpacity
+      style={[styles.reminderItem, isCompleted && styles.reminderItemCompleted]}
+      onPress={() => onPress(reminder)}
+      activeOpacity={0.7}
+    >
+      {/* Checkbox */}
+      <TouchableOpacity
+        style={styles.checkboxContainer}
+        onPress={() => onToggleComplete(reminder)}
+        activeOpacity={0.7}
+      >
+        <View style={[
+          styles.checkbox,
+          isCompleted && styles.checkboxCompleted,
+        ]}>
+          {isCompleted && (
+            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+          )}
+        </View>
+      </TouchableOpacity>
+
+      {/* Content */}
+      <View style={styles.reminderContent}>
+        <View style={styles.reminderHeader}>
+          <Text
+            style={[
+              styles.reminderTitle,
+              isCompleted && styles.reminderTitleCompleted,
+            ]}
+            numberOfLines={1}
+          >
+            {reminder.title}
+          </Text>
+
+          {/* Badge */}
+          {badge && !isCompleted && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Meta info */}
+        <View style={styles.reminderMeta}>
+          {isDueSoon && <View style={styles.urgentDot} />}
+          {dueTimeText && (
+            <Text style={[
+              styles.reminderMetaText,
+              isCompleted && styles.reminderMetaTextCompleted,
+            ]}>
+              {isCompleted ? 'Completed' : dueTimeText}
+            </Text>
+          )}
+          {!dueTimeText && reminder.notes && (
+            <Text
+              style={[
+                styles.reminderMetaText,
+                isCompleted && styles.reminderMetaTextCompleted,
+              ]}
+              numberOfLines={1}
+            >
+              {reminder.notes}
+            </Text>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
 export default function RemindersScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
   const router = useRouter();
 
+  const { openAddSheet } = useAddReminder();
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
-  const smartListCounts = useSmartListCounts();
   const { tags } = useTags();
+
+  // Dock state
+  const [activeCategory, setActiveCategory] = useState<DockCategory | null>('all');
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+
+  // Detail/Edit state
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedTagFilters, setSelectedTagFilters] = useState<string[]>([]);
 
-  const handleSelectSmartList = (type: SmartListType) => {
-    router.push(`/smart-list/${type}` as any);
-  };
+  // Category change handler - clears tags
+  const handleCategoryChange = useCallback((category: DockCategory) => {
+    setActiveCategory(category);
+    setSelectedTagIds([]); // Clear tags when selecting a category
+  }, []);
+
+  // Tag toggle handler - clears category (filters from ALL reminders)
+  const handleTagToggle = useCallback((tagId: string) => {
+    setActiveCategory(null); // Clear category
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  }, []);
+
+  // Filtering logic
+  const filteredReminders = useMemo(() => {
+    if (!reminders) return [];
+
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+
+    let filtered: Reminder[] = [];
+
+    // If tags are selected, filter from ALL reminders (not by category)
+    if (selectedTagIds.length > 0) {
+      filtered = reminders.filter(
+        (r: Reminder) =>
+          !r.isCompleted &&
+          r.tags?.some((tag: Tag) => selectedTagIds.includes(tag._id))
+      );
+    }
+    // Otherwise, filter by category
+    else if (activeCategory) {
+      switch (activeCategory) {
+        case 'today':
+          filtered = reminders.filter(
+            (r: Reminder) =>
+              r.dueAt &&
+              r.dueAt >= startOfDay.getTime() &&
+              r.dueAt <= endOfDay.getTime() &&
+              !r.isCompleted
+          );
+          break;
+        case 'scheduled':
+          filtered = reminders.filter((r: Reminder) => r.dueAt && !r.isCompleted);
+          break;
+        case 'recurring':
+          filtered = reminders.filter((r: Reminder) => r.recurrence && !r.isCompleted);
+          break;
+        case 'completed':
+          filtered = reminders.filter((r: Reminder) => r.isCompleted);
+          break;
+        case 'all':
+        default:
+          filtered = reminders.filter((r: Reminder) => !r.isCompleted);
+          break;
+      }
+    } else {
+      // No category, no tags - show all active
+      filtered = reminders.filter((r: Reminder) => !r.isCompleted);
+    }
+
+    // Sort by due date
+    return filtered.sort((a: Reminder, b: Reminder) => {
+      if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
+      if (a.dueAt) return -1;
+      if (b.dueAt) return 1;
+      return 0;
+    });
+  }, [reminders, activeCategory, selectedTagIds]);
+
+  // Dynamic title
+  const title = useMemo(() => {
+    if (selectedTagIds.length > 0) {
+      const selectedTagNames = tags
+        .filter((t: { _id: string }) => selectedTagIds.includes(t._id))
+        .map((t: { name: string }) => t.name)
+        .join(', ');
+      return selectedTagNames || 'Tagged';
+    }
+    return activeCategory ? CATEGORY_TITLES[activeCategory] : 'All Reminders';
+  }, [activeCategory, selectedTagIds, tags]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -62,13 +264,6 @@ export default function RemindersScreen() {
     deleteReminder(id as any);
   };
 
-  const handleTogglePriority = (id: string, newPriority: 'low' | 'medium' | 'high' | 'urgent') => {
-    const reminder = reminders?.find((r: { _id: string }) => r._id === id);
-    if (reminder) {
-      updateReminder({ id: id as any, priority: newPriority });
-    }
-  };
-
   const handlePressReminder = (reminder: Reminder) => {
     setSelectedReminder(reminder);
   };
@@ -76,11 +271,18 @@ export default function RemindersScreen() {
   const handleEditReminder = () => {
     if (selectedReminder) {
       setEditingReminder(selectedReminder);
-      setSelectedReminder(null); // Close detail sheet
+      setSelectedReminder(null);
     }
   };
 
-  const handleSaveEdit = (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent'; recurrence?: any; tagIds?: string[] }) => {
+  const handleSaveEdit = (data: {
+    title: string;
+    notes?: string;
+    dueAt?: number;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    recurrence?: any;
+    tagIds?: string[];
+  }) => {
     if (editingReminder) {
       updateReminder({
         id: editingReminder._id as any,
@@ -92,69 +294,69 @@ export default function RemindersScreen() {
         isCompleted: editingReminder.isCompleted,
         recurrence: data.recurrence,
       });
-      // Note: Tag syncing is handled by the EditReminderSheet via setTagsForReminder
-      // The tagIds are passed for future API integration
     }
   };
 
-  // Filter to show only incomplete reminders, sorted by due date
-  const activeReminders = reminders
-    ? reminders
-      .filter((r: Reminder) => !r.isCompleted)
-      .sort((a: any, b: any) => {
-        if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-        if (a.dueAt) return -1;
-        if (b.dueAt) return 1;
-        return 0;
-      })
-    : [];
-
-  // Apply tag filters
-  const filteredReminders = selectedTagFilters.length > 0
-    ? activeReminders.filter((reminder: Reminder) =>
-      reminder.tags?.some((tag: Tag) => selectedTagFilters.includes(tag._id))
-    )
-    : activeReminders;
-
-  const handleToggleTagFilter = (tagId: string) => {
-    setSelectedTagFilters(prev =>
-      prev.includes(tagId)
-        ? prev.filter(id => id !== tagId)
-        : [...prev, tagId]
-    );
-  };
-
-  const handleClearFilters = () => {
-    setSelectedTagFilters([]);
+  const handleSettingsPress = () => {
+    router.push('/(tabs)/settings');
   };
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <View style={[styles.emptyIconContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-        <Ionicons name="checkbox-outline" size={48} color={colors.textSecondary} />
+      <View style={styles.emptyIconContainer}>
+        <Ionicons name="checkbox-outline" size={48} color="#a1a1aa" />
       </View>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reminders</Text>
-      <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+      <Text style={styles.emptyTitle}>No Reminders</Text>
+      <Text style={styles.emptySubtitle}>
         Tap the + button to add your first reminder
       </Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: '#f2f2f2' }]}
+      edges={['top']}
+    >
       <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Header matching HTML design */}
+      <View style={styles.header}>
+        {/* Top row with settings */}
+        <View style={styles.headerTop}>
+          <TouchableOpacity
+            style={styles.settingsButton}
+            onPress={handleSettingsPress}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="options-outline" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Title row with Filter button */}
+        <View style={styles.headerTitleRow}>
+          <Text style={styles.title}>{title}</Text>
+
+          {/* Filter button matching HTML */}
+          <TouchableOpacity style={styles.filterButton} activeOpacity={0.7}>
+            <Text style={styles.filterButtonText}>Filter</Text>
+            <Ionicons name="chevron-down" size={12} color="#6b7280" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Timeline line */}
+      <View style={styles.timelineLine} />
 
       {/* Reminders List */}
       <FlatList
         data={filteredReminders}
         keyExtractor={(item) => item._id}
         renderItem={({ item }) => (
-          <ReminderItem
+          <TimelineReminderItem
             reminder={item}
             onToggleComplete={handleToggleComplete}
             onPress={handlePressReminder}
-            onDelete={handleDelete}
-            onTogglePriority={handleTogglePriority}
           />
         )}
         contentContainerStyle={[
@@ -164,63 +366,29 @@ export default function RemindersScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        ListHeaderComponent={() => (
-          <>
-            {/* Header */}
-            <View style={styles.header}>
-              <Text style={[styles.title, { color: colors.text }]}>Reminders</Text>
-            </View>
+        ListEmptyComponent={renderEmptyState}
+      />
 
-            {/* Smart Lists */}
-            <SmartListsGrid
-              counts={smartListCounts}
-              onSelectList={handleSelectSmartList}
-            />
+      {/* Bottom Gradient Fade - matching HTML: h-32 bg-gradient-to-t from-[#f2f2f2] */}
+      <LinearGradient
+        colors={['transparent', 'rgba(242,242,242,0.8)', '#f2f2f2']}
+        style={styles.bottomGradient}
+        pointerEvents="none"
+      />
 
-            {/* Tag Filter Bar */}
-            {tags.length > 0 && (
-              <View style={styles.tagFilterContainer}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.tagFilterScroll}
-                >
-                  {selectedTagFilters.length > 0 && (
-                    <TouchableOpacity
-                      style={[styles.clearFilterButton, { backgroundColor: colors.cardBackground }]}
-                      onPress={handleClearFilters}
-                    >
-                      <Ionicons name="close" size={14} color="#FFFFFF" />
-                      {/* <Text style={styles.clearFilterText}>Clear</Text> */}
-                    </TouchableOpacity>
-                  )}
-                  {tags.map((tag: FullTag) => (
-                    <TagChip
-                      key={tag._id}
-                      name={tag.name}
-                      color={tag.color}
-                      selected={selectedTagFilters.includes(tag._id)}
-                      onPress={() => handleToggleTagFilter(tag._id)}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            )}
+      {/* Add Button (FAB) */}
+      <AddButton onPress={() => {
+        haptics.light();
+        openAddSheet();
+      }} />
 
-            {/* Section Header for Recent */}
-            {filteredReminders.length > 0 && (
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                  {selectedTagFilters.length > 0 ? 'Filtered' : 'Recent'}
-                </Text>
-              </View>
-            )}
-          </>
-        )}
-        ListEmptyComponent={null}
-        ItemSeparatorComponent={() => (
-          <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-        )}
+      {/* Dock Bar */}
+      <DockBar
+        activeCategory={activeCategory}
+        selectedTags={selectedTagIds}
+        tags={tags}
+        onCategoryChange={handleCategoryChange}
+        onTagToggle={handleTagToggle}
       />
 
       {/* Reminder Detail Sheet */}
@@ -262,25 +430,162 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  // Header styles matching HTML
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24, // px-6
     paddingTop: 8,
-    paddingBottom: 16,
+    paddingBottom: 8,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: 8,
+  },
+  settingsButton: {
+    padding: 8,
+    marginRight: -8,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   title: {
+    // Matching HTML: text-[34px] leading-none font-extrabold tracking-tight
     fontSize: 34,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: '#111827', // text-gray-900
   },
+  filterButton: {
+    // Matching HTML: flex items-center gap-1.5 px-3 py-1.5 border-[1.5px] border-gray-300 rounded-lg
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1.5,
+    borderColor: '#d1d5db', // border-gray-300
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)', // bg-white/50
+  },
+  filterButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151', // text-gray-700
+  },
+  // Timeline line
+  timelineLine: {
+    position: 'absolute',
+    left: 34,
+    top: 120,
+    bottom: 0,
+    width: 1,
+    backgroundColor: '#e5e7eb', // bg-gray-200
+    zIndex: -1,
+  },
+  // List styles
   listContent: {
-    paddingBottom: 140,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 200, // Extra padding for dock + FAB
   },
   emptyListContent: {
     flex: 1,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 50,
+  // Reminder item styles matching HTML
+  reminderItem: {
+    flexDirection: 'row',
+    gap: 20, // gap-5
+    marginBottom: 40, // mb-10
+    alignItems: 'flex-start',
   },
+  reminderItemCompleted: {
+    opacity: 0.4,
+  },
+  checkboxContainer: {
+    zIndex: 10,
+  },
+  checkbox: {
+    // Matching HTML: w-5 h-5 mt-1.5 rounded-full border-2 border-gray-900 bg-[#f2f2f2]
+    width: 20,
+    height: 20,
+    marginTop: 6,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#111827', // border-gray-900
+    backgroundColor: '#f2f2f2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxCompleted: {
+    // Matching HTML: bg-gray-900 border-gray-900
+    backgroundColor: '#111827',
+    borderColor: '#111827',
+  },
+  reminderContent: {
+    flex: 1,
+    paddingTop: 2,
+  },
+  reminderHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 16,
+  },
+  reminderTitle: {
+    // Matching HTML: text-lg font-bold text-gray-900 leading-tight
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    lineHeight: 22,
+  },
+  reminderTitleCompleted: {
+    textDecorationLine: 'line-through',
+    textDecorationStyle: 'solid',
+    color: '#6b7280',
+  },
+  badge: {
+    // Matching HTML: font-mono text-[9px] font-medium border border-gray-400 text-gray-600 px-2 py-0.5 rounded-full uppercase
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: '#9ca3af', // border-gray-400
+    borderRadius: 9999,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  badgeText: {
+    fontSize: 9,
+    fontWeight: '500',
+    color: '#4b5563', // text-gray-600
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    fontFamily: 'monospace',
+  },
+  reminderMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 8,
+  },
+  urgentDot: {
+    // Matching HTML: w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#dc2626', // bg-red-600
+  },
+  reminderMetaText: {
+    // Matching HTML: font-mono text-xs text-gray-500
+    fontSize: 12,
+    color: '#6b7280', // text-gray-500
+    fontFamily: 'monospace',
+  },
+  reminderMetaTextCompleted: {
+    textDecorationLine: 'line-through',
+  },
+  // Empty state
   emptyState: {
     flex: 1,
     justifyContent: 'center',
@@ -293,48 +598,28 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
     marginBottom: 24,
   },
   emptyTitle: {
     fontSize: 22,
     fontWeight: '600',
     marginBottom: 8,
+    color: '#111827',
   },
   emptySubtitle: {
     fontSize: 16,
     textAlign: 'center',
     lineHeight: 22,
+    color: '#6b7280',
   },
-  sectionHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  tagFilterContainer: {
-    paddingTop: 8,
-  },
-  tagFilterScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  clearFilterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  clearFilterText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '500',
+  // Bottom gradient
+  bottomGradient: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 128, // h-32
+    zIndex: 20,
   },
 });
-

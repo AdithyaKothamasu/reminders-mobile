@@ -33,14 +33,14 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
         if (visible) {
             refresh();
         }
-    }, [visible]);
+    }, [visible, refresh]);
 
     // Auto-select first package
     useEffect(() => {
         if (packages.length > 0 && !selectedPackage) {
             setSelectedPackage(packages[0]);
         }
-    }, [packages]);
+    }, [packages, selectedPackage]);
 
     const handlePurchase = async () => {
         if (!selectedPackage) return;

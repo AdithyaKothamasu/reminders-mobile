@@ -42,7 +42,7 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
       // Redirect to home if authenticated but on auth screen
       router.replace('/');
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, router]);
 }
 
 function InitialLayout() {

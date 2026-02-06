@@ -32,7 +32,7 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend-otp', { email: email.trim() });
+            await signIn('resend', { email: email.trim() });
             setOtpSent(true);
             haptics.success();
         } catch (err) {
@@ -55,7 +55,7 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend-otp', { email: email.trim(), code: otp.trim() });
+            await signIn('resend', { email: email.trim(), code: otp.trim() });
             haptics.success();
             // Auth state will update automatically and redirect via _layout.tsx
         } catch (err) {
@@ -79,7 +79,7 @@ export default function SignInScreen() {
                     </View>
                     <Text style={styles.title}>Enter verification code</Text>
                     <Text style={styles.subtitle}>
-                        We've sent a 6-digit code to{'\n'}
+                        We&apos;ve sent a 6-digit code to{'\n'}
                         <Text style={styles.email}>{email}</Text>
                     </Text>
 

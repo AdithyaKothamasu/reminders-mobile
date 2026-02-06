@@ -1,21 +1,14 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Tabs } from 'expo-router';
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AddReminderSheet } from '../../components/AddReminderSheet';
-import { CustomTabBar } from '../../components/CustomTabBar';
-import { Colors } from '../../constants/Colors';
+import { AddReminderProvider, useAddReminder } from '../../hooks/useAddReminder';
 import { useReminders } from '../../hooks/useReminders';
 import { useSetReminderTags } from '../../hooks/useTags';
 import { Id } from '../../lib/api';
-import { haptics } from '../../utils/haptics';
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
-
-  const [isAddingReminder, setIsAddingReminder] = useState(false);
+function TabLayoutContent() {
+  const { isAddingReminder, closeAddSheet } = useAddReminder();
   const { createReminder } = useReminders();
   const { setTagsForReminder } = useSetReminderTags();
 
@@ -44,31 +37,43 @@ export default function TabLayout() {
     }
   };
 
-  const handleAddPress = () => {
-    haptics.light();
-    setIsAddingReminder(true);
-  };
-
   return (
     <View style={styles.container}>
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarStyle: { display: 'none' },
+          tabBarStyle: { display: 'none' }, // Hide the native tab bar completely
         }}
-        tabBar={(props) => <CustomTabBar {...props} onAddPress={handleAddPress} />}
       >
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="completed" />
-        <Tabs.Screen name="settings" />
+        <Tabs.Screen
+          name="completed"
+          options={{
+            href: null, // Hide from tab bar - now accessible via dock category
+          }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{
+            href: null, // Hide from tab bar - accessed via header icon
+          }}
+        />
       </Tabs>
 
       <AddReminderSheet
         visible={isAddingReminder}
-        onClose={() => setIsAddingReminder(false)}
+        onClose={closeAddSheet}
         onSave={handleAddReminder}
       />
     </View>
+  );
+}
+
+export default function TabLayout() {
+  return (
+    <AddReminderProvider>
+      <TabLayoutContent />
+    </AddReminderProvider>
   );
 }
 

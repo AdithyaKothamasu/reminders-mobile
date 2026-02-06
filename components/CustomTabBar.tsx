@@ -63,6 +63,7 @@ export function CustomTabBar({ state, descriptors, navigation, onAddPress }: Cus
                             } else {
                                 // React Native: use Haptic feedback if available
                                 try {
+                                    // eslint-disable-next-line @typescript-eslint/no-require-imports
                                     const Haptics = require('expo-haptics');
                                     Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
                                 } catch { }

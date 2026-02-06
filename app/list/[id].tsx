@@ -1,6 +1,6 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
     FlatList,
@@ -24,7 +24,6 @@ import { Id } from '../../lib/api';
 
 export default function ListDetailsScreen() {
     const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
-    const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
 

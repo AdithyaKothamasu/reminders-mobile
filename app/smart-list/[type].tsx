@@ -47,7 +47,6 @@ export default function SmartListScreen() {
     const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
 
     const listType = (type || 'all') as SmartListType;
     const reminders = useSmartList(listType);

@@ -30,7 +30,7 @@ export function Checkbox({
             damping: 15,
             stiffness: 150,
         });
-    }, [checked]);
+    }, [checked, progress]);
 
     const animatedContainerStyle = useAnimatedStyle(() => {
         const backgroundColor = interpolate(
