@@ -264,14 +264,6 @@ export default function RemindersScreen() {
     return activeCategory ? CATEGORY_TITLES[activeCategory] : 'All Reminders';
   }, [activeCategory, selectedTagIds, tags]);
 
-  const bottomGradientColors = useMemo(
-    () =>
-      colorScheme === 'dark'
-        ? ['transparent', 'rgba(0,0,0,0.82)', '#000000']
-        : ['transparent', 'rgba(242,242,247,0.82)', '#F2F2F7'],
-    [colorScheme]
-  );
-
   const handleToggleComplete = useCallback((reminder: Reminder) => {
     toggleCompletion(reminder._id as any, {
       title: reminder.title,
@@ -413,7 +405,7 @@ export default function RemindersScreen() {
 
       {/* Bottom Gradient Fade - matching HTML: h-32 bg-gradient-to-t from-[#f2f2f2] */}
       <LinearGradient
-        colors={bottomGradientColors}
+        colors={['transparent', 'transparent', 'transparent']}
         style={styles.bottomGradient}
         pointerEvents="none"
       />

@@ -42,7 +42,7 @@ export function useTags() {
 
     // Update an existing tag
     const updateTag = useCallback(
-        async (input: { id: Id<'tags'>; name?: string; color?: string }) => {
+        async (input: { id: Id<'tags'>; name?: string; color?: string; icon?: string }) => {
             const { id, ...updates } = input;
             return await updateMutation({
                 id,

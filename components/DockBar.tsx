@@ -88,49 +88,52 @@ export function DockBar({
 
                     {/* Tags Section */}
                     {hasTags && (
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            style={styles.tagsSection}
-                            contentContainerStyle={styles.tagsContent}
-                        >
-                            {tags.map((tag) => {
-                                const isActive = selectedTags.includes(tag._id);
-                                return (
+                        <View style={styles.tagsViewport}>
+                            <ScrollView
+                                horizontal
+                                bounces={false}
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tagsSection}
+                                contentContainerStyle={styles.tagsContent}
+                            >
+                                {tags.map((tag) => {
+                                    const isActive = selectedTags.includes(tag._id);
+                                    return (
+                                        <HapticTouchable
+                                            key={tag._id}
+                                            style={[
+                                                styles.tagButton,
+                                                isActive && styles.tagButtonActive,
+                                            ]}
+                                            onPress={() => onTagToggle(tag._id)}
+                                            activeOpacity={0.7}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Filter by tag ${tag.name}`}
+                                            accessibilityState={{ selected: isActive }}
+                                        >
+                                            <Ionicons
+                                                name={isActive ? 'pricetag' : 'pricetag-outline'}
+                                                size={16}
+                                                color={isActive ? '#18181b' : '#9ca3af'}
+                                            />
+                                        </HapticTouchable>
+                                    );
+                                })}
+
+                                {onAddTag && (
                                     <HapticTouchable
-                                        key={tag._id}
-                                        style={[
-                                            styles.tagButton,
-                                            isActive && styles.tagButtonActive,
-                                        ]}
-                                        onPress={() => onTagToggle(tag._id)}
+                                        style={styles.addTagButton}
+                                        onPress={onAddTag}
                                         activeOpacity={0.7}
                                         accessibilityRole="button"
-                                        accessibilityLabel={`Filter by tag ${tag.name}`}
-                                        accessibilityState={{ selected: isActive }}
+                                        accessibilityLabel="Add a new tag"
+                                        accessibilityHint="Opens tag creation"
                                     >
-                                        <Ionicons
-                                            name={isActive ? 'pricetag' : 'pricetag-outline'}
-                                            size={16}
-                                            color={isActive ? '#18181b' : '#9ca3af'}
-                                        />
+                                        <Ionicons name="add" size={16} color="#d1d5db" />
                                     </HapticTouchable>
-                                );
-                            })}
-
-                            {onAddTag && (
-                                <HapticTouchable
-                                    style={styles.addTagButton}
-                                    onPress={onAddTag}
-                                    activeOpacity={0.7}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Add a new tag"
-                                    accessibilityHint="Opens tag creation"
-                                >
-                                    <Ionicons name="add" size={16} color="#d1d5db" />
-                                </HapticTouchable>
-                            )}
-                        </ScrollView>
+                                )}
+                            </ScrollView>
+                        </View>
                     )}
                 </View>
             </View>
@@ -144,24 +147,14 @@ const styles = StyleSheet.create({
         bottom: 34,
         left: 0,
         right: 0,
-        alignItems: 'center',
+        alignItems: 'stretch',
         zIndex: 50,
         paddingHorizontal: 16,
     },
     dockPill: {
+        width: '100%',
         borderRadius: 28,
         overflow: 'hidden',
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.12,
-                shadowRadius: 24,
-            },
-            android: {
-                elevation: 12,
-            },
-        }),
     },
     backgroundOverlay: {
         ...StyleSheet.absoluteFillObject,
@@ -174,12 +167,14 @@ const styles = StyleSheet.create({
     content: {
         flexDirection: 'row',
         alignItems: 'center',
+        width: '100%',
         paddingHorizontal: 6,
         paddingVertical: 6,
     },
     categoriesSection: {
         flexDirection: 'row',
         alignItems: 'center',
+        flexShrink: 0,
         gap: 2,
     },
     iconButton: {
@@ -191,17 +186,6 @@ const styles = StyleSheet.create({
     },
     iconButtonActive: {
         backgroundColor: '#18181b',
-        ...Platform.select({
-            ios: {
-                shadowColor: '#18181b',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.3,
-                shadowRadius: 8,
-            },
-            android: {
-                elevation: 6,
-            },
-        }),
     },
     divider: {
         width: 1,
@@ -209,12 +193,17 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0, 0, 0, 0.08)',
         marginHorizontal: 8,
     },
+    tagsViewport: {
+        flex: 1,
+        minWidth: 0,
+    },
     tagsSection: {
-        maxWidth: 176,
+        flex: 1,
     },
     tagsContent: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingRight: 2,
         gap: 4,
     },
     tagButton: {
