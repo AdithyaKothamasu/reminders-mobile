@@ -31,7 +31,7 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend', { email: email.trim() });
+            await signIn('resend-otp', { email: email.trim() });
             setOtpSent(true);
             haptics.success();
         } catch (err) {
@@ -54,7 +54,7 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend', { email: email.trim(), code: otp.trim() });
+            await signIn('resend-otp', { email: email.trim(), code: otp.trim() });
             haptics.success();
         } catch (err) {
             console.error('Verify OTP error:', err);
