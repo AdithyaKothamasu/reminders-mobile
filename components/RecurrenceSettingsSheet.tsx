@@ -11,10 +11,10 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     UIManager,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { EndType, IntervalUnit, RecurrenceConfig, RecurrencePattern } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
@@ -218,13 +218,13 @@ export function RecurrenceSettingsSheet({
     return (
         <BottomSheet visible={visible} onClose={onClose} height={600}>
             <View style={styles.header}>
-                <TouchableOpacity onPress={onClose}>
+                <HapticTouchable onPress={onClose}>
                     <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>Repeat</Text>
-                <TouchableOpacity onPress={handleSave}>
+                <HapticTouchable onPress={handleSave}>
                     <Text style={[styles.saveButton, { color: colors.tint }]}>Done</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
             </View>
 
             <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
@@ -236,7 +236,7 @@ export function RecurrenceSettingsSheet({
                     <View style={[styles.patternList, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
                         {PATTERN_OPTIONS.map((option, index) => (
                             <React.Fragment key={option.value}>
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.patternItem}
                                     onPress={() => handlePatternSelect(option.value)}
                                 >
@@ -262,7 +262,7 @@ export function RecurrenceSettingsSheet({
                                     ) : option.isPremium && !isPremium ? (
                                         <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
                                     ) : null}
-                                </TouchableOpacity>
+                                </HapticTouchable>
                                 {index < PATTERN_OPTIONS.length - 1 && (
                                     <View
                                         style={[
@@ -284,7 +284,7 @@ export function RecurrenceSettingsSheet({
                         </Text>
                         <View style={styles.daysContainer}>
                             {DAY_LETTERS.map((letter, index) => (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={index}
                                     onPress={() => toggleDay(index)}
                                     style={[
@@ -308,7 +308,7 @@ export function RecurrenceSettingsSheet({
                                     >
                                         {letter}
                                     </Text>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             ))}
                         </View>
                         {!isPremium && pattern === 'weekly' && (
@@ -338,7 +338,7 @@ export function RecurrenceSettingsSheet({
                             />
                             <View style={styles.unitButtons}>
                                 {INTERVAL_UNITS.map((unit) => (
-                                    <TouchableOpacity
+                                    <HapticTouchable
                                         key={unit.value}
                                         style={[
                                             styles.unitButton,
@@ -365,7 +365,7 @@ export function RecurrenceSettingsSheet({
                                         >
                                             {unit.label}
                                         </Text>
-                                    </TouchableOpacity>
+                                    </HapticTouchable>
                                 ))}
                             </View>
                         </View>
@@ -380,7 +380,7 @@ export function RecurrenceSettingsSheet({
                     <View style={[styles.endTypeList, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
                         {END_TYPE_OPTIONS.map((option, index) => (
                             <React.Fragment key={option.value}>
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.endTypeItem}
                                     onPress={() => handleEndTypeChange(option.value)}
                                 >
@@ -396,11 +396,11 @@ export function RecurrenceSettingsSheet({
                                     </View>
                                     <View style={styles.endTypeRight}>
                                         {option.value === 'date' && endType === 'date' && (
-                                            <TouchableOpacity onPress={toggleEndDatePicker}>
+                                            <HapticTouchable onPress={toggleEndDatePicker}>
                                                 <Text style={[styles.endDateValue, { color: colors.tint }]}>
                                                     {formatDate(endDate)}
                                                 </Text>
-                                            </TouchableOpacity>
+                                            </HapticTouchable>
                                         )}
                                         {option.value === 'count' && endType === 'count' && (
                                             <View style={styles.countInputContainer}>
@@ -422,7 +422,7 @@ export function RecurrenceSettingsSheet({
                                             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
                                         ) : null}
                                     </View>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                                 {index < END_TYPE_OPTIONS.length - 1 && (
                                     <View
                                         style={[

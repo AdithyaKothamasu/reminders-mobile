@@ -1,4 +1,5 @@
 import { useAuthActions } from '@convex-dev/auth/react';
+import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useState } from 'react';
 import {
@@ -10,9 +11,13 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
+import { Colors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { haptics } from '../../utils/haptics';
 
 export default function SignInScreen() {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
     const { signIn } = useAuthActions();
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
@@ -69,17 +74,17 @@ export default function SignInScreen() {
     if (otpSent) {
         return (
             <KeyboardAvoidingView
-                style={styles.container}
+                style={[styles.container, { backgroundColor: colors.background }]}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
                 <View style={styles.content}>
                     <View style={styles.iconContainer}>
-                        <Text style={styles.iconEmoji}>✉️</Text>
+                        <Ionicons name="mail-open-outline" size={56} color={colors.textSecondary} />
                     </View>
-                    <Text style={styles.title}>Check your inbox</Text>
-                    <Text style={styles.subtitle}>
+                    <Text style={[styles.title, { color: colors.text }]}>Check your inbox</Text>
+                    <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
                         We&apos;ve sent a 6-digit code to{'\n'}
-                        <Text style={styles.email}>{email}</Text>
+                        <Text style={[styles.email, { color: colors.text }]}>{email}</Text>
                     </Text>
 
                     {/* OTP Input Card */}
@@ -106,6 +111,8 @@ export default function SignInScreen() {
                         onPress={handleVerifyOtp}
                         disabled={loading || otp.length < 6}
                         activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Verify code"
                     >
                         <Text style={styles.buttonText}>
                             {loading ? 'Verifying...' : 'Verify Code'}
@@ -119,6 +126,8 @@ export default function SignInScreen() {
                             setError('');
                         }}
                         style={styles.linkContainer}
+                        accessibilityRole="button"
+                        accessibilityLabel="Use different email"
                     >
                         <Text style={styles.link}>Use different email</Text>
                     </TouchableOpacity>
@@ -127,6 +136,8 @@ export default function SignInScreen() {
                         onPress={handleRequestOtp}
                         disabled={loading}
                         style={styles.resendContainer}
+                        accessibilityRole="button"
+                        accessibilityLabel="Resend verification code"
                     >
                         <Text style={styles.resendLink}>Resend code</Text>
                     </TouchableOpacity>
@@ -138,16 +149,16 @@ export default function SignInScreen() {
     // Email Entry Screen
     return (
         <KeyboardAvoidingView
-            style={styles.container}
+            style={[styles.container, { backgroundColor: colors.background }]}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
             <View style={styles.content}>
                 <View style={styles.iconContainer}>
-                    <Text style={styles.iconEmoji}>🔔</Text>
+                    <Ionicons name="notifications-outline" size={56} color={colors.textSecondary} />
                 </View>
 
-                <Text style={styles.title}>Welcome back</Text>
-                <Text style={styles.subtitle}>
+                <Text style={[styles.title, { color: colors.text }]}>Welcome back</Text>
+                <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
                     Sign in to sync your reminders{'\n'}across all your devices
                 </Text>
 
@@ -176,16 +187,18 @@ export default function SignInScreen() {
                     onPress={handleRequestOtp}
                     disabled={loading || !email.trim()}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue with email"
                 >
                     <Text style={styles.buttonText}>
                         {loading ? 'Sending...' : 'Continue with Email'}
                     </Text>
                 </TouchableOpacity>
 
-                <Text style={styles.privacyText}>
+                <Text style={[styles.privacyText, { color: colors.textSecondary }]}>
                     By continuing, you agree to our{'\n'}
-                    <Text style={styles.privacyLink}>Terms of Service</Text> and{' '}
-                    <Text style={styles.privacyLink}>Privacy Policy</Text>
+                    <Text style={[styles.privacyLink, { color: colors.text }]}>Terms of Service</Text> and{' '}
+                    <Text style={[styles.privacyLink, { color: colors.text }]}>Privacy Policy</Text>
                 </Text>
             </View>
         </KeyboardAvoidingView>
@@ -195,7 +208,6 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f2f2f2',
     },
     content: {
         flex: 1,
@@ -205,9 +217,6 @@ const styles = StyleSheet.create({
     iconContainer: {
         alignItems: 'center',
         marginBottom: 24,
-    },
-    iconEmoji: {
-        fontSize: 64,
     },
     title: {
         fontSize: 34,
@@ -219,7 +228,6 @@ const styles = StyleSheet.create({
     },
     subtitle: {
         fontSize: 17,
-        color: '#6b7280',
         textAlign: 'center',
         marginBottom: 40,
         lineHeight: 24,
@@ -315,18 +323,15 @@ const styles = StyleSheet.create({
     },
     email: {
         fontWeight: '700',
-        color: '#111827',
     },
     // Privacy
     privacyText: {
         fontSize: 13,
-        color: '#9ca3af',
         textAlign: 'center',
         marginTop: 32,
         lineHeight: 20,
     },
     privacyLink: {
-        color: '#6b7280',
         fontWeight: '600',
     },
 });

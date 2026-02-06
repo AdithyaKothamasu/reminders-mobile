@@ -6,9 +6,10 @@ import { ConvexReactClient, useConvexAuth } from 'convex/react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
+import { LoadingDots } from '../components/ui/LoadingDots';
 import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import { useNotificationActions } from '../hooks/useNotificationActions';
 import { requestNotificationPermissions } from '../lib/notifications';
@@ -75,16 +76,27 @@ function InitialLayout() {
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
+        <LoadingDots color="#6b7280" size={10} dotSpacing={10} />
       </View>
     );
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: Platform.OS === 'ios' ? 'fade_from_bottom' : 'fade',
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="auth/signin" options={{ headerShown: false }} />
-      <Stack.Screen name="list/[id]" options={{ headerShown: true }} />
+      <Stack.Screen
+        name="list/[id]"
+        options={{
+          headerShown: true,
+          animation: Platform.OS === 'ios' ? 'slide_from_right' : 'fade_from_bottom',
+        }}
+      />
     </Stack>
   );
 }

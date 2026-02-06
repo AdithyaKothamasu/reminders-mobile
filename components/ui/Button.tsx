@@ -1,14 +1,13 @@
 import React from 'react';
 import {
-    ActivityIndicator,
     Platform,
     StyleSheet,
     Text,
     TextStyle,
-    TouchableOpacity,
     ViewStyle,
 } from 'react-native';
-import { haptics } from '../../utils/haptics';
+import { HapticTouchable } from './HapticTouchable';
+import { LoadingDots } from './LoadingDots';
 
 interface ButtonProps {
     title: string;
@@ -31,11 +30,6 @@ export function Button({
     style,
     textStyle,
 }: ButtonProps) {
-    const handlePress = () => {
-        haptics.light();
-        onPress();
-    };
-
     const buttonStyle = [
         styles.button,
         styles[`button_${size}`],
@@ -53,20 +47,23 @@ export function Button({
     ];
 
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={buttonStyle}
-            onPress={handlePress}
+            onPress={onPress}
             disabled={disabled || loading}
             activeOpacity={0.7}
+            hapticEvent="light"
         >
             {loading ? (
-                <ActivityIndicator
+                <LoadingDots
                     color={variant === 'secondary' ? '#18181b' : '#FFFFFF'}
+                    size={6}
+                    dotSpacing={6}
                 />
             ) : (
                 <Text style={textStyles}>{title}</Text>
             )}
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 

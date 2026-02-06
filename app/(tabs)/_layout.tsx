@@ -42,6 +42,7 @@ function TabLayoutContent() {
       <Tabs
         screenOptions={{
           headerShown: false,
+          animation: 'fade',
           tabBarStyle: { display: 'none' }, // Hide the native tab bar completely
         }}
       >

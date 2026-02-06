@@ -6,9 +6,9 @@ import {
     Platform,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 
 interface CustomTabBarProps extends BottomTabBarProps {
     onAddPress: () => void;
@@ -55,20 +55,6 @@ export function CustomTabBar({ state, descriptors, navigation, onAddPress }: Cus
                         const label = TAB_LABELS[route.name] || route.name;
 
                         const onPress = () => {
-                            // Add light click vibration
-                            if ('vibrate' in navigator) {
-                                navigator.vibrate?.(10);
-                            } else if (typeof window !== 'undefined' && 'Vibration' in window) {
-                                (window as any).Vibration?.vibrate?.(10);
-                            } else {
-                                // React Native: use Haptic feedback if available
-                                try {
-                                    // eslint-disable-next-line @typescript-eslint/no-require-imports
-                                    const Haptics = require('expo-haptics');
-                                    Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Light);
-                                } catch { }
-                            }
-
                             const event = navigation.emit({
                                 type: 'tabPress',
                                 target: route.key,
@@ -81,9 +67,10 @@ export function CustomTabBar({ state, descriptors, navigation, onAddPress }: Cus
                         };
 
                         return (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={route.key}
                                 accessibilityRole="button"
+                                accessibilityLabel={label}
                                 accessibilityState={isFocused ? { selected: true } : {}}
                                 onPress={onPress}
                                 style={[styles.tabItem, isFocused && styles.tabItemActive]}
@@ -100,26 +87,28 @@ export function CustomTabBar({ state, descriptors, navigation, onAddPress }: Cus
                                         { color: isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.5)' },
                                     ]}
                                 >
-                                    {label}
-                                </Text>
-                            </TouchableOpacity>
+                                        {label}
+                                    </Text>
+                            </HapticTouchable>
                         );
                     })}
                 </View>
             </View>
 
             {/* Add Button */}
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.addButton}
                 onPress={onAddPress}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Add reminder"
             >
                 {Platform.OS === 'ios' ? (
                     <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
                 ) : null}
                 <View style={styles.addButtonOverlay} />
                 <Ionicons name="add" size={28} color="rgba(255,255,255,0.9)" />
-            </TouchableOpacity>
+            </HapticTouchable>
         </View>
     );
 }

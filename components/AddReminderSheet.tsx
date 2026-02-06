@@ -12,10 +12,10 @@ import {
     Switch,
     Text,
     TextInput,
-    TouchableOpacity,
     UIManager,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { LocalSubtask } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
@@ -233,11 +233,11 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         <BottomSheet visible={visible} onClose={handleClose}>
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={handleClose} style={styles.headerButton}>
+                <HapticTouchable onPress={handleClose} style={styles.headerButton}>
                     <Text style={styles.cancelButton}>Cancel</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
                 <Text style={styles.headerTitle}>New Reminder</Text>
-                <TouchableOpacity
+                <HapticTouchable
                     onPress={handleSave}
                     disabled={!title.trim()}
                     style={styles.headerButton}
@@ -248,7 +248,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     ]}>
                         Add
                     </Text>
-                </TouchableOpacity>
+                </HapticTouchable>
             </View>
 
             <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
@@ -284,7 +284,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     <Text style={styles.sectionLabel}>Priority</Text>
                     <View style={styles.priorityContainer}>
                         {priorityOptions.map((option) => (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={option.value}
                                 style={[
                                     styles.priorityButton,
@@ -302,7 +302,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                 ]}>
                                     {option.label}
                                 </Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         ))}
                     </View>
                 </View>
@@ -318,7 +318,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                             )}
                             <View style={styles.accordionContent}>
                                 <View style={styles.accordionHeader}>
-                                    <TouchableOpacity
+                                    <HapticTouchable
                                         style={styles.accordionTouchable}
                                         onPress={toggleDatePicker}
                                         activeOpacity={dateEnabled ? 0.7 : 1}
@@ -336,7 +336,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                         ]}>
                                             {dateEnabled && dueDate ? formatDate(dueDate) : 'Off'}
                                         </Text>
-                                    </TouchableOpacity>
+                                    </HapticTouchable>
                                     <Switch
                                         value={dateEnabled}
                                         onValueChange={handleDateToggle}
@@ -368,7 +368,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                             )}
                             <View style={styles.accordionContent}>
                                 <View style={styles.accordionHeader}>
-                                    <TouchableOpacity
+                                    <HapticTouchable
                                         style={styles.accordionTouchable}
                                         onPress={toggleTimePicker}
                                         activeOpacity={timeEnabled ? 0.7 : 1}
@@ -386,7 +386,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                         ]}>
                                             {timeEnabled && dueTime ? formatTime(dueTime) : 'Off'}
                                         </Text>
-                                    </TouchableOpacity>
+                                    </HapticTouchable>
                                     <Switch
                                         value={timeEnabled}
                                         onValueChange={handleTimeToggle}
@@ -421,7 +421,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                         )}
                         <View style={styles.accordionContent}>
                             <View style={styles.accordionHeader}>
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.accordionTouchable}
                                     onPress={() => {
                                         if (recurrenceEnabled) {
@@ -443,7 +443,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                     ]}>
                                         {recurrenceEnabled && recurrence ? getRecurrenceLabel(recurrence) : 'Off'}
                                     </Text>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                                 <Switch
                                     value={recurrenceEnabled}
                                     onValueChange={handleRecurrenceToggle}

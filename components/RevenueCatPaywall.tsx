@@ -1,8 +1,9 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import RevenueCatUI, { PAYWALL_RESULT } from 'react-native-purchases-ui';
 import { Colors } from '../constants/Colors';
+import { LoadingDots } from './ui/LoadingDots';
 import { useSubscriptionContext } from './SubscriptionProvider';
 
 interface RevenueCatPaywallProps {
@@ -74,7 +75,7 @@ export function RevenueCatPaywall({ visible, onClose, onPurchaseSuccess }: Reven
     if (visible && isPresenting) {
         return (
             <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-                <ActivityIndicator size="large" color={colors.tint} />
+                <LoadingDots color={colors.tint} size={8} dotSpacing={8} />
             </View>
         );
     }

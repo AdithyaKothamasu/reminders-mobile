@@ -7,9 +7,9 @@ import {
     ScrollView,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { SubtaskList } from './SubtaskList';
@@ -113,14 +113,14 @@ export function ReminderDetailSheet({
         >
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={onClose} style={styles.headerButton}>
+                <HapticTouchable onPress={onClose} style={styles.headerButton}>
                     <Text style={styles.closeButton}>Close</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
                 <Text style={styles.headerTitle}>Details</Text>
                 {onEdit ? (
-                    <TouchableOpacity onPress={handleEdit} style={styles.headerButton}>
+                    <HapticTouchable onPress={handleEdit} style={styles.headerButton}>
                         <Text style={styles.editButton}>Edit</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 ) : (
                     <View style={styles.headerButton} />
                 )}
@@ -134,7 +134,7 @@ export function ReminderDetailSheet({
                     )}
                     <View style={styles.cardContent}>
                         <View style={styles.titleRow}>
-                            <TouchableOpacity
+                            <HapticTouchable
                                 style={[
                                     styles.checkbox,
                                     reminder.isCompleted && styles.checkboxCompleted,
@@ -144,7 +144,7 @@ export function ReminderDetailSheet({
                                 {reminder.isCompleted && (
                                     <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                                 )}
-                            </TouchableOpacity>
+                            </HapticTouchable>
                             <Text style={[
                                 styles.title,
                                 reminder.isCompleted && styles.titleCompleted
@@ -217,7 +217,7 @@ export function ReminderDetailSheet({
 
                 {/* Actions */}
                 <View style={styles.actions}>
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.actionButton}
                         onPress={handleComplete}
                         activeOpacity={0.7}
@@ -230,16 +230,16 @@ export function ReminderDetailSheet({
                         <Text style={styles.actionButtonText}>
                             {reminder.isCompleted ? 'Mark Incomplete' : 'Mark Complete'}
                         </Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
 
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.deleteButton}
                         onPress={handleDelete}
                         activeOpacity={0.7}
                     >
                         <Ionicons name="trash-outline" size={20} color="#dc2626" />
                         <Text style={styles.deleteButtonText}>Delete Reminder</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </View>
             </ScrollView>
         </BottomSheet>

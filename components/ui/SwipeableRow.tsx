@@ -8,6 +8,7 @@ import Animated, {
     withSpring,
 } from 'react-native-reanimated';
 import { haptics } from '../../utils/haptics';
+import { HapticTouchable } from './HapticTouchable';
 
 export interface SwipeAction {
     label: string;
@@ -29,10 +30,21 @@ export function SwipeableRow({
     rightActions = [],
     actionThreshold = 75,
 }: SwipeableRowProps) {
+    const ACTION_WIDTH = 75;
     const translateX = useSharedValue(0);
     const hasTriggeredAction = useSharedValue(false);
 
+    const closeRow = () => {
+        translateX.value = withSpring(0, {
+            damping: 15,
+            stiffness: 150,
+        });
+        hasTriggeredAction.value = false;
+    };
+
     const panGesture = Gesture.Pan()
+        .activeOffsetX([-16, 16])
+        .failOffsetY([-12, 12])
         .onUpdate((event) => {
             const maxSwipe = 150;
             translateX.value = Math.max(
@@ -49,16 +61,17 @@ export function SwipeableRow({
             }
         })
         .onEnd(() => {
-            const shouldTriggerAction = Math.abs(translateX.value) > actionThreshold;
+            const shouldOpenAction = Math.abs(translateX.value) > actionThreshold;
 
-            if (shouldTriggerAction) {
-                const direction = translateX.value > 0 ? 'left' : 'right';
-                const actions = direction === 'left' ? leftActions : rightActions;
-
-                if (actions.length > 0) {
-                    runOnJS(haptics.medium)();
-                    runOnJS(actions[0].onPress)();
-                }
+            if (shouldOpenAction) {
+                const openingLeft = translateX.value > 0;
+                const hasAction = openingLeft ? leftActions.length > 0 : rightActions.length > 0;
+                translateX.value = withSpring(hasAction ? (openingLeft ? ACTION_WIDTH : -ACTION_WIDTH) : 0, {
+                    damping: 15,
+                    stiffness: 150,
+                });
+                hasTriggeredAction.value = false;
+                return;
             }
 
             translateX.value = withSpring(0, {
@@ -106,7 +119,18 @@ export function SwipeableRow({
                         leftActionStyle,
                     ]}
                 >
-                    {leftActions[0].icon}
+                    <HapticTouchable
+                        style={styles.actionButton}
+                        onPress={() => {
+                            haptics.medium();
+                            leftActions[0].onPress();
+                            closeRow();
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={leftActions[0].label}
+                    >
+                        {leftActions[0].icon}
+                    </HapticTouchable>
                 </Animated.View>
             )}
 
@@ -120,7 +144,18 @@ export function SwipeableRow({
                         rightActionStyle,
                     ]}
                 >
-                    {rightActions[0].icon}
+                    <HapticTouchable
+                        style={styles.actionButton}
+                        onPress={() => {
+                            haptics.medium();
+                            rightActions[0].onPress();
+                            closeRow();
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={rightActions[0].label}
+                    >
+                        {rightActions[0].icon}
+                    </HapticTouchable>
                 </Animated.View>
             )}
 
@@ -141,6 +176,12 @@ const styles = StyleSheet.create({
         top: 0,
         bottom: 0,
         width: 75,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    actionButton: {
+        width: '100%',
+        height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
     },

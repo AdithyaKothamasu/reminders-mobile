@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { RecurrenceConfig } from '../types/recurrence';
 import { formatDate, isOverdue } from '../utils/date';
 import { haptics } from '../utils/haptics';
 import { TagChip } from './TagChip';
 import { Checkbox } from './ui/Checkbox';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { SwipeableRow, SwipeAction } from './ui/SwipeableRow';
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
@@ -109,16 +110,20 @@ export function ReminderItem({
 
     return (
         <SwipeableRow leftActions={leftActions} rightActions={rightActions}>
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.container}
                 onPress={handlePress}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Reminder ${reminder.title}`}
+                accessibilityHint="Opens reminder details"
             >
                 <View style={styles.checkboxContainer}>
                     <Checkbox
                         checked={reminder.isCompleted}
                         onToggle={handleToggleComplete}
                         color={reminder.listColor || '#18181b'}
+                        accessibilityLabel={`Mark ${reminder.title} as ${reminder.isCompleted ? 'incomplete' : 'complete'}`}
                     />
                 </View>
 
@@ -186,7 +191,7 @@ export function ReminderItem({
                     size={18}
                     color="#9ca3af"
                 />
-            </TouchableOpacity>
+            </HapticTouchable>
         </SwipeableRow>
     );
 }

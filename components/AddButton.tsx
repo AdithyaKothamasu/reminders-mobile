@@ -3,8 +3,8 @@ import React from 'react';
 import {
     Platform,
     StyleSheet,
-    TouchableOpacity,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 
 interface AddButtonProps {
     onPress: () => void;
@@ -12,13 +12,17 @@ interface AddButtonProps {
 
 export function AddButton({ onPress }: AddButtonProps) {
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={styles.button}
             onPress={onPress}
             activeOpacity={0.85}
+            hapticEvent="light"
+            accessibilityRole="button"
+            accessibilityLabel="Add reminder"
+            accessibilityHint="Opens the new reminder form"
         >
             <Ionicons name="add" size={26} color="#FFFFFF" />
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 

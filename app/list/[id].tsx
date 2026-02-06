@@ -1,14 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     FlatList,
     Platform,
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +15,9 @@ import { NotificationModal } from '../../components/NotificationModal';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder } from '../../components/ReminderItem';
 import { SnoozeSheet } from '../../components/SnoozeSheet';
-import { ListColorKey, ListColors } from '../../constants/Colors';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
+import { Colors, ListColorKey, ListColors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useList } from '../../hooks/useLists';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useReminders, useSmartList } from '../../hooks/useReminders';
@@ -53,16 +54,24 @@ function TimelineReminderItem({
     const dueTimeText = formatDueTime(reminder.dueAt);
 
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={[styles.reminderItem, isCompleted && styles.reminderItemCompleted]}
             onPress={() => onPress(reminder)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Reminder ${reminder.title}`}
+            accessibilityHint="Opens reminder details"
         >
             {/* Checkbox */}
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.checkboxContainer}
                 onPress={() => onToggleComplete(reminder)}
                 activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isCompleted }}
+                accessibilityLabel={`Mark ${reminder.title} as ${isCompleted ? 'incomplete' : 'complete'}`}
+                accessibilityHint={isCompleted ? 'Marks reminder as incomplete' : 'Marks reminder as complete'}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
                 <View style={[
                     styles.checkbox,
@@ -73,7 +82,7 @@ function TimelineReminderItem({
                         <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     )}
                 </View>
-            </TouchableOpacity>
+            </HapticTouchable>
 
             {/* Content */}
             <View style={styles.reminderContent}>
@@ -102,12 +111,14 @@ function TimelineReminderItem({
                     </View>
                 )}
             </View>
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 
 export default function ListDetailsScreen() {
     const router = useRouter();
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
     const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
 
     const isSmartList = !!type;
@@ -144,7 +155,7 @@ export default function ListDetailsScreen() {
     const activeReminders = reminders?.filter((r: Reminder) => !r.isCompleted) || [];
 
     // Handlers
-    const handleCreateReminder = async () => {
+    const handleCreateReminder = useCallback(async () => {
         if (!newReminderTitle.trim()) return;
         haptics.light();
         await createReminder({
@@ -153,9 +164,9 @@ export default function ListDetailsScreen() {
             priority: 'low',
         });
         setNewReminderTitle('');
-    };
+    }, [createReminder, listId, newReminderTitle]);
 
-    const handleToggleComplete = (reminder: Reminder) => {
+    const handleToggleComplete = useCallback((reminder: Reminder) => {
         haptics.light();
         toggleCompletion(reminder._id as Id<'reminders'>, {
             title: reminder.title,
@@ -167,11 +178,11 @@ export default function ListDetailsScreen() {
             isCompleted: reminder.isCompleted,
             clientId: reminder.clientId || reminder._id,
         });
-    };
+    }, [toggleCompletion]);
 
-    const handleReminderPress = (reminder: Reminder) => {
+    const handleReminderPress = useCallback((reminder: Reminder) => {
         setSelectedReminder(reminder);
-    };
+    }, []);
 
     // Notification handling
     useEffect(() => {
@@ -192,20 +203,34 @@ export default function ListDetailsScreen() {
         </View>
     );
 
+    const renderTimelineItem = useCallback(
+        ({ item }: { item: Reminder }) => (
+            <TimelineReminderItem
+                reminder={item}
+                listColor={listColor}
+                onToggleComplete={handleToggleComplete}
+                onPress={handleReminderPress}
+            />
+        ),
+        [handleReminderPress, handleToggleComplete, listColor]
+    );
+
+    const reminderKeyExtractor = useCallback((item: Reminder) => item._id, []);
+
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
             <Stack.Screen options={{ headerShown: false }} />
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.backButton}
                     onPress={() => router.back()}
                     activeOpacity={0.7}
                 >
                     <Ionicons name="chevron-back" size={24} color={listColor} />
                     <Text style={[styles.backButtonText, { color: listColor }]}>Back</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
 
                 <View style={styles.headerTitleRow}>
                     <View style={[styles.listIcon, { backgroundColor: listColor }]}>
@@ -225,15 +250,12 @@ export default function ListDetailsScreen() {
             {/* Reminders List */}
             <FlatList
                 data={activeReminders}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => (
-                    <TimelineReminderItem
-                        reminder={item}
-                        listColor={listColor}
-                        onToggleComplete={handleToggleComplete}
-                        onPress={handleReminderPress}
-                    />
-                )}
+                keyExtractor={reminderKeyExtractor}
+                renderItem={renderTimelineItem}
+                initialNumToRender={12}
+                maxToRenderPerBatch={12}
+                windowSize={7}
+                removeClippedSubviews
                 contentContainerStyle={[
                     styles.listContent,
                     activeReminders.length === 0 && styles.emptyListContent,
@@ -243,7 +265,9 @@ export default function ListDetailsScreen() {
 
             {/* Bottom Gradient */}
             <LinearGradient
-                colors={['transparent', 'rgba(242,242,242,0.8)', '#f2f2f2']}
+                colors={colorScheme === 'dark'
+                    ? ['transparent', 'rgba(0,0,0,0.82)', '#000000']
+                    : ['transparent', 'rgba(242,242,247,0.82)', '#F2F2F7']}
                 style={styles.bottomGradient}
                 pointerEvents="none"
             />
@@ -251,12 +275,21 @@ export default function ListDetailsScreen() {
             {/* Quick Add Bar */}
             <View style={styles.quickAddContainer}>
                 <View style={styles.quickAddCard}>
-                    <TouchableOpacity
-                        style={[styles.addIcon, { backgroundColor: listColor }]}
+                    <HapticTouchable
+                        style={[
+                            styles.addIcon,
+                            { backgroundColor: listColor },
+                            !newReminderTitle.trim() && { opacity: 0.5 },
+                        ]}
+                        onPress={handleCreateReminder}
+                        disabled={!newReminderTitle.trim()}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Add reminder"
+                        accessibilityHint="Adds reminder using entered title"
                     >
                         <Ionicons name="add" size={20} color="#FFFFFF" />
-                    </TouchableOpacity>
+                    </HapticTouchable>
                     <TextInput
                         style={styles.quickAddInput}
                         placeholder="Add a reminder..."
@@ -267,13 +300,13 @@ export default function ListDetailsScreen() {
                         returnKeyType="done"
                     />
                     {newReminderTitle.trim() && (
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={styles.submitButton}
                             onPress={handleCreateReminder}
                             activeOpacity={0.7}
                         >
                             <Text style={[styles.submitButtonText, { color: listColor }]}>Add</Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
                     )}
                 </View>
             </View>
@@ -349,7 +382,6 @@ export default function ListDetailsScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f2f2f2',
     },
     // Header
     header: {

@@ -1,42 +1,74 @@
 import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
 /**
  * Haptic feedback utilities for consistent feel throughout the app
  */
 
-export const haptics = {
-    /**
-     * Light impact for subtle actions like tapping a button
-     */
-    light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+const TAP_THROTTLE_MS = 45;
+let lastTapHapticAt = 0;
 
-    /**
-     * Medium impact for standard actions like completing a reminder
-     */
-    medium: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+function runSafe(effect: () => Promise<void>, useThrottle = false): void {
+  if (Platform.OS === 'web') {
+    return;
+  }
 
-    /**
-     * Heavy impact for important actions like deleting
-     */
-    heavy: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy),
+  if (useThrottle) {
+    const now = Date.now();
+    if (now - lastTapHapticAt < TAP_THROTTLE_MS) {
+      return;
+    }
 
-    /**
-     * Success notification for completed actions
-     */
-    success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+    lastTapHapticAt = now;
+  }
 
-    /**
-     * Warning notification for cautionary actions
-     */
-    warning: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+  void effect().catch(() => {
+    // Ignore haptics failures to avoid interrupting interaction flows.
+  });
+}
 
-    /**
-     * Error notification for failed actions
-     */
-    error: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+export type HapticEvent =
+  | 'light'
+  | 'medium'
+  | 'heavy'
+  | 'success'
+  | 'warning'
+  | 'error'
+  | 'selection';
 
-    /**
-     * Selection change for pickers and toggles
-     */
-    selection: () => Haptics.selectionAsync(),
+export const haptics: Record<HapticEvent, () => void> = {
+  /**
+   * Light impact for subtle actions like tapping a button
+   */
+  light: () => runSafe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), true),
+
+  /**
+   * Medium impact for standard actions like completing a reminder
+   */
+  medium: () => runSafe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
+
+  /**
+   * Heavy impact for important actions like deleting
+   */
+  heavy: () => runSafe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
+
+  /**
+   * Success notification for completed actions
+   */
+  success: () => runSafe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+
+  /**
+   * Warning notification for cautionary actions
+   */
+  warning: () => runSafe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
+
+  /**
+   * Error notification for failed actions
+   */
+  error: () => runSafe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+
+  /**
+   * Selection change for pickers and toggles
+   */
+  selection: () => runSafe(() => Haptics.selectionAsync(), true),
 };

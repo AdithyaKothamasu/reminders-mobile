@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
-import { haptics } from '../utils/haptics';
 
 interface ListItemProps {
     name: string;
@@ -21,15 +21,10 @@ export function ListItem({
     isActive = false,
     onPress,
 }: ListItemProps) {
-    const handlePress = () => {
-        haptics.light();
-        onPress();
-    };
-
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={[styles.container, isActive && styles.containerActive]}
-            onPress={handlePress}
+            onPress={onPress}
             activeOpacity={0.7}
         >
             <View style={styles.left}>
@@ -46,7 +41,7 @@ export function ListItem({
                     <Text style={styles.badgeText}>{count}</Text>
                 </View>
             )}
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 

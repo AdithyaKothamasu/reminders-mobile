@@ -5,10 +5,10 @@ import {
     Platform,
     ScrollView,
     StyleSheet,
-    TouchableOpacity,
     View,
 } from 'react-native';
 import { Tag } from '../hooks/useTags';
+import { HapticTouchable } from './ui/HapticTouchable';
 
 // Category types for the dock (left side - single select)
 export type DockCategory = 'all' | 'today' | 'scheduled' | 'recurring' | 'completed';
@@ -61,7 +61,7 @@ export function DockBar({
                         {CATEGORIES.map((category) => {
                             const isActive = activeCategory === category.id;
                             return (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={category.id}
                                     style={[
                                         styles.iconButton,
@@ -69,13 +69,16 @@ export function DockBar({
                                     ]}
                                     onPress={() => onCategoryChange(category.id)}
                                     activeOpacity={0.7}
+                                    accessibilityRole="tab"
+                                    accessibilityLabel={`${category.label} reminders`}
+                                    accessibilityState={{ selected: isActive }}
                                 >
                                     <Ionicons
                                         name={isActive ? category.activeIcon : category.icon}
                                         size={20}
                                         color={isActive ? '#FFFFFF' : '#6b7280'}
                                     />
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             );
                         })}
                     </View>
@@ -94,7 +97,7 @@ export function DockBar({
                             {tags.map((tag) => {
                                 const isActive = selectedTags.includes(tag._id);
                                 return (
-                                    <TouchableOpacity
+                                    <HapticTouchable
                                         key={tag._id}
                                         style={[
                                             styles.tagButton,
@@ -102,24 +105,30 @@ export function DockBar({
                                         ]}
                                         onPress={() => onTagToggle(tag._id)}
                                         activeOpacity={0.7}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Filter by tag ${tag.name}`}
+                                        accessibilityState={{ selected: isActive }}
                                     >
                                         <Ionicons
                                             name={isActive ? 'pricetag' : 'pricetag-outline'}
                                             size={16}
                                             color={isActive ? '#18181b' : '#9ca3af'}
                                         />
-                                    </TouchableOpacity>
+                                    </HapticTouchable>
                                 );
                             })}
 
                             {onAddTag && (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.addTagButton}
                                     onPress={onAddTag}
                                     activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Add a new tag"
+                                    accessibilityHint="Opens tag creation"
                                 >
                                     <Ionicons name="add" size={16} color="#d1d5db" />
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             )}
                         </ScrollView>
                     )}
@@ -201,7 +210,7 @@ const styles = StyleSheet.create({
         marginHorizontal: 8,
     },
     tagsSection: {
-        maxWidth: 140,
+        maxWidth: 176,
     },
     tagsContent: {
         flexDirection: 'row',
@@ -209,9 +218,9 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     tagButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: 'rgba(0, 0, 0, 0.03)',
@@ -220,9 +229,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#e4e4e7',
     },
     addTagButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1.5,

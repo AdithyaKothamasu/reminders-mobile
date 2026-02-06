@@ -5,7 +5,6 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
@@ -13,6 +12,7 @@ import { generateLocalSubtaskId, LocalSubtask, Subtask, useSubtasks } from '../h
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { SubtaskItem } from './SubtaskItem';
+import { HapticTouchable } from './ui/HapticTouchable';
 
 interface SubtaskListLocalProps {
     mode: 'local';
@@ -147,12 +147,12 @@ export function SubtaskList(props: SubtaskListProps) {
                         returnKeyType="done"
                     />
                     {newSubtaskTitle.trim() && (
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={[styles.addButton, { backgroundColor: colors.tint }]}
                             onPress={handleAddSubtask}
                         >
                             <Text style={styles.addButtonText}>Add</Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
                     )}
                 </View>
             </View>

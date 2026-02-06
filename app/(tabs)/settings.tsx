@@ -4,13 +4,13 @@ import { BlurView } from 'expo-blur';
 import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
+    Alert,
+    Linking,
     Platform,
     ScrollView,
     StyleSheet,
     Switch,
     Text,
-    TouchableOpacity,
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,10 +18,16 @@ import { CustomerCenter } from '../../components/CustomerCenter';
 import { Paywall } from '../../components/Paywall';
 import { SnoozeSettingsSheet } from '../../components/SnoozeSettingsSheet';
 import { useSubscriptionContext } from '../../components/SubscriptionProvider';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
+import { LoadingDots } from '../../components/ui/LoadingDots';
+import { Colors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { ENTITLEMENT_ID } from '../../lib/revenuecat';
 
 export default function SettingsScreen() {
     const router = useRouter();
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
     const { signOut } = useAuthActions();
     const {
         isPremium,
@@ -53,29 +59,45 @@ export default function SettingsScreen() {
         }
     };
 
+    const handleNotificationsPress = async () => {
+        try {
+            await Linking.openSettings();
+        } catch (error) {
+            console.warn('Failed to open notification settings', error);
+            Alert.alert(
+                'Unable to open settings',
+                'Please open your system settings to configure notifications.'
+            );
+        }
+    };
+
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
             <Stack.Screen options={{ headerShown: false }} />
 
             {/* Header matching main screen design */}
             <View style={styles.header}>
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.backButton}
                     onPress={() => router.back()}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
-                    <Ionicons name="chevron-back" size={24} color="#111827" />
-                </TouchableOpacity>
-                <Text style={styles.title}>Settings</Text>
+                    <Ionicons name="chevron-back" size={24} color={colors.text} />
+                </HapticTouchable>
+                <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
                 <View style={styles.backButton} />
             </View>
 
             <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
                 {/* Premium Section - Featured Card */}
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.premiumCard}
                     onPress={() => isPremium ? setShowCustomerCenter(true) : setShowPaywall(true)}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={isPremium ? 'Manage premium subscription' : 'Upgrade to premium'}
                 >
                     {Platform.OS === 'ios' && (
                         <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
@@ -96,31 +118,43 @@ export default function SettingsScreen() {
                                 )}
                             </View>
                             {subscriptionLoading ? (
-                                <ActivityIndicator size="small" color="#6b7280" />
+                                <LoadingDots color={colors.textSecondary} size={6} dotSpacing={5} />
                             ) : (
-                                <Text style={styles.premiumSubtitle}>
+                                <Text style={[styles.premiumSubtitle, { color: colors.textSecondary }]}>
                                     {isPremium ? getSubscriptionInfo() : 'Unlock all features'}
                                 </Text>
                             )}
                         </View>
-                        <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                     </View>
-                </TouchableOpacity>
+                </HapticTouchable>
 
                 {/* General Settings Section */}
                 <Text style={styles.sectionHeader}>GENERAL</Text>
                 <View style={styles.section}>
-                    <TouchableOpacity style={styles.row} activeOpacity={0.7}>
+                    <HapticTouchable
+                        style={styles.row}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Notification settings"
+                        onPress={handleNotificationsPress}
+                    >
                         <View style={[styles.iconContainer, { backgroundColor: '#ef4444' }]}>
                             <Ionicons name="notifications" size={18} color="#FFFFFF" />
                         </View>
                         <Text style={styles.rowText}>Notifications</Text>
-                        <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
-                    </TouchableOpacity>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                    </HapticTouchable>
 
                     <View style={styles.separator} />
 
-                    <TouchableOpacity style={styles.row} onPress={handleSnoozePress} activeOpacity={0.7}>
+                    <HapticTouchable
+                        style={styles.row}
+                        onPress={handleSnoozePress}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Customize snooze"
+                    >
                         <View style={[styles.iconContainer, { backgroundColor: '#8b5cf6' }]}>
                             <Ionicons name="time" size={18} color="#FFFFFF" />
                         </View>
@@ -129,26 +163,28 @@ export default function SettingsScreen() {
                             <Text style={styles.rowSubtext}>Configure notification snooze</Text>
                         </View>
                         {!isPremium && (
-                            <Ionicons name="lock-closed" size={14} color="#9ca3af" style={{ marginRight: 8 }} />
+                            <Ionicons name="lock-closed" size={14} color={colors.textSecondary} style={{ marginRight: 8 }} />
                         )}
-                        <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
-                    </TouchableOpacity>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                    </HapticTouchable>
                 </View>
 
                 {/* Support Section */}
                 <Text style={styles.sectionHeader}>SUPPORT</Text>
                 <View style={styles.section}>
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.row}
                         onPress={() => setShowPaywall(true)}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Restore purchases"
                     >
                         <View style={[styles.iconContainer, { backgroundColor: '#3b82f6' }]}>
                             <Ionicons name="refresh" size={18} color="#FFFFFF" />
                         </View>
                         <Text style={styles.rowText}>Restore Purchases</Text>
-                        <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
-                    </TouchableOpacity>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                    </HapticTouchable>
                 </View>
 
                 {/* Debug Section - Only in DEV mode */}
@@ -176,16 +212,18 @@ export default function SettingsScreen() {
                 )}
 
                 {/* Sign Out Button */}
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.signOutButton}
                     onPress={() => signOut()}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Sign out"
                 >
                     <Text style={styles.signOutText}>Sign Out</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
 
                 {/* Version Info */}
-                <Text style={styles.versionText}>Version 1.0.0</Text>
+                <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version 1.0.0</Text>
             </ScrollView>
 
             {/* Paywall Modal */}
@@ -213,7 +251,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f2f2f2',
     },
     header: {
         flexDirection: 'row',
@@ -233,7 +270,6 @@ const styles = StyleSheet.create({
         fontSize: 34,
         fontWeight: '800',
         letterSpacing: -0.5,
-        color: '#111827',
     },
     content: {
         flex: 1,
@@ -290,7 +326,6 @@ const styles = StyleSheet.create({
     },
     premiumSubtitle: {
         fontSize: 13,
-        color: '#6b7280',
         marginTop: 2,
     },
     proBadge: {
@@ -386,7 +421,6 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         fontSize: 13,
         fontWeight: '500',
-        color: '#9ca3af',
         marginTop: 24,
         marginBottom: 40,
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',

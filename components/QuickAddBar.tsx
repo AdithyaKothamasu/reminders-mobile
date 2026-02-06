@@ -5,9 +5,10 @@ import {
     Platform,
     StyleSheet,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { haptics } from '../utils/haptics';
 
@@ -20,6 +21,8 @@ export function QuickAddBar({
     onAdd,
     placeholder = 'New Reminder',
 }: QuickAddBarProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
     const [text, setText] = useState('');
 
     const handleAdd = () => {
@@ -35,18 +38,26 @@ export function QuickAddBar({
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             keyboardVerticalOffset={100}
         >
-            <View style={styles.container}>
-                <View style={styles.inputContainer}>
+            <View
+                style={[
+                    styles.container,
+                    {
+                        backgroundColor: colors.cardBackground,
+                        borderTopColor: colors.separator,
+                    },
+                ]}
+            >
+                <View style={[styles.inputContainer, { backgroundColor: colors.background }]}>
                     <Ionicons
                         name="add-circle-outline"
                         size={24}
-                        color={Colors.light.tint}
+                        color={colors.tint}
                         style={styles.icon}
                     />
                     <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: colors.text }]}
                         placeholder={placeholder}
-                        placeholderTextColor={Colors.light.textSecondary}
+                        placeholderTextColor={colors.textSecondary}
                         value={text}
                         onChangeText={setText}
                         onSubmitEditing={handleAdd}
@@ -54,13 +65,13 @@ export function QuickAddBar({
                         blurOnSubmit={false}
                     />
                     {text.trim().length > 0 && (
-                        <TouchableOpacity onPress={handleAdd} activeOpacity={0.7}>
+                        <HapticTouchable onPress={handleAdd} activeOpacity={0.7}>
                             <Ionicons
                                 name="arrow-up-circle"
                                 size={28}
-                                color={Colors.light.tint}
+                                color={colors.tint}
                             />
-                        </TouchableOpacity>
+                        </HapticTouchable>
                     )}
                 </View>
             </View>
@@ -70,16 +81,13 @@ export function QuickAddBar({
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: Colors.light.cardBackground,
         borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: Colors.light.separator,
         paddingHorizontal: 16,
         paddingVertical: 8,
     },
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.light.background,
         borderRadius: 20,
         paddingHorizontal: 12,
         paddingVertical: 8,
@@ -90,7 +98,6 @@ const styles = StyleSheet.create({
     input: {
         flex: 1,
         fontSize: 16,
-        color: Colors.light.text,
         paddingVertical: 4,
     },
 });

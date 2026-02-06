@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect } from 'react';
-import { Platform, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import Animated, {
     interpolate,
     useAnimatedStyle,
@@ -8,12 +8,14 @@ import Animated, {
     withSpring,
 } from 'react-native-reanimated';
 import { haptics } from '../../utils/haptics';
+import { HapticTouchable } from './HapticTouchable';
 
 interface CheckboxProps {
     checked: boolean;
     onToggle: () => void;
     color?: string;
     size?: number;
+    accessibilityLabel?: string;
 }
 
 export function Checkbox({
@@ -21,6 +23,7 @@ export function Checkbox({
     onToggle,
     color = '#18181b',
     size = 22,
+    accessibilityLabel,
 }: CheckboxProps) {
     const progress = useSharedValue(checked ? 1 : 0);
 
@@ -60,7 +63,15 @@ export function Checkbox({
     };
 
     return (
-        <TouchableOpacity onPress={handlePress} activeOpacity={0.7}>
+        <HapticTouchable
+            onPress={handlePress}
+            activeOpacity={0.7}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            accessibilityLabel={accessibilityLabel ?? 'Reminder completion'}
+            accessibilityHint={checked ? 'Marks item as incomplete' : 'Marks item as complete'}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
             <Animated.View
                 style={[
                     styles.container,
@@ -76,7 +87,7 @@ export function Checkbox({
                     <Ionicons name="checkmark" size={size * 0.65} color="#FFFFFF" />
                 </Animated.View>
             </Animated.View>
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 

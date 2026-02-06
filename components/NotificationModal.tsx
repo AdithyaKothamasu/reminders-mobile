@@ -7,12 +7,14 @@ import {
     Platform,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import Animated, {
     useAnimatedStyle,
     useSharedValue,
+    withSequence,
     withSpring,
     withTiming,
 } from 'react-native-reanimated';
@@ -47,25 +49,44 @@ export function NotificationModal({
     onViewDetails,
     onDismiss,
 }: NotificationModalProps) {
-    const scale = useSharedValue(0);
+    const reducedMotion = useReducedMotion();
+    const scale = useSharedValue(0.96);
+    const translateY = useSharedValue(10);
     const opacity = useSharedValue(0);
 
     useEffect(() => {
         if (visible) {
-            scale.value = withSpring(1, {
-                damping: 15,
-                stiffness: 150,
+            if (reducedMotion) {
+                scale.value = 1;
+                translateY.value = 0;
+                opacity.value = 1;
+                return;
+            }
+
+            scale.value = withSequence(
+                withTiming(1.02, { duration: 130 }),
+                withSpring(1, {
+                    damping: 16,
+                    stiffness: 210,
+                    mass: 0.9,
+                })
+            );
+            translateY.value = withSpring(0, {
+                damping: 18,
+                stiffness: 220,
+                mass: 0.9,
             });
-            opacity.value = withTiming(1, { duration: 200 });
+            opacity.value = withTiming(1, { duration: 180 });
         } else {
-            scale.value = withTiming(0, { duration: 200 });
-            opacity.value = withTiming(0, { duration: 200 });
+            scale.value = withTiming(0.96, { duration: 160 });
+            translateY.value = withTiming(10, { duration: 160 });
+            opacity.value = withTiming(0, { duration: 160 });
         }
-    }, [visible, scale, opacity]);
+    }, [opacity, reducedMotion, scale, translateY, visible]);
 
     const animatedCardStyle = useAnimatedStyle(() => {
         return {
-            transform: [{ scale: scale.value }],
+            transform: [{ scale: scale.value }, { translateY: translateY.value }],
         };
     });
 
@@ -103,7 +124,7 @@ export function NotificationModal({
                     <View style={styles.androidOverlay} />
                 )}
 
-                <TouchableOpacity
+                <HapticTouchable
                     style={StyleSheet.absoluteFill}
                     activeOpacity={1}
                     onPress={() => handleAction(onDismiss)}
@@ -130,7 +151,7 @@ export function NotificationModal({
                     {/* Actions */}
                     <View style={styles.actions}>
                         {actions.map((action) => (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={action.label}
                                 style={styles.actionButton}
                                 onPress={() => handleAction(action.onPress)}
@@ -140,18 +161,18 @@ export function NotificationModal({
                                     <Ionicons name={action.icon as any} size={22} color="#FFFFFF" />
                                 </View>
                                 <Text style={styles.actionText}>{action.label}</Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         ))}
                     </View>
 
                     {/* Dismiss */}
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.dismissButton}
                         onPress={() => handleAction(onDismiss)}
                         activeOpacity={0.7}
                     >
                         <Text style={styles.dismissText}>Dismiss</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </Animated.View>
             </Animated.View>
         </Modal>

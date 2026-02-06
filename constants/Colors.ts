@@ -21,7 +21,8 @@ export type ListColorKey = keyof typeof ListColors;
 export const Colors = {
   light: {
     text: '#000000',
-    textSecondary: '#8E8E93',
+    textSecondary: '#6B7280',
+    textTertiary: '#9CA3AF',
     background: '#F2F2F7',
     cardBackground: '#FFFFFF',
     border: '#C6C6C8',
@@ -34,7 +35,8 @@ export const Colors = {
   },
   dark: {
     text: '#FFFFFF',
-    textSecondary: '#8E8E93',
+    textSecondary: '#9CA3AF',
+    textTertiary: '#6B7280',
     background: '#000000',
     cardBackground: '#1C1C1E',
     border: '#38383A',

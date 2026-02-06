@@ -3,23 +3,24 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
-  RefreshControl,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddButton } from '../../components/AddButton';
 import { DockBar, DockCategory } from '../../components/DockBar';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, Tag } from '../../components/ReminderItem';
 import { useAddReminder } from '../../hooks/useAddReminder';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useReminders } from '../../hooks/useReminders';
 import { useTags } from '../../hooks/useTags';
-import { haptics } from '../../utils/haptics';
+import { Colors } from '../../constants/Colors';
 
 // Title mapping for categories
 const CATEGORY_TITLES: Record<DockCategory, string> = {
@@ -71,16 +72,25 @@ function TimelineReminderItem({
   const dueTimeText = formatDueTime(reminder.dueAt);
 
   return (
-    <TouchableOpacity
+    <HapticTouchable
       style={[styles.reminderItem, isCompleted && styles.reminderItemCompleted]}
       onPress={() => onPress(reminder)}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`Reminder ${reminder.title}`}
+      accessibilityHint="Opens reminder details"
     >
       {/* Checkbox */}
-      <TouchableOpacity
+      <HapticTouchable
         style={styles.checkboxContainer}
         onPress={() => onToggleComplete(reminder)}
         activeOpacity={0.7}
+        hapticEvent="medium"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isCompleted }}
+        accessibilityLabel={`Mark ${reminder.title} as ${isCompleted ? 'incomplete' : 'complete'}`}
+        accessibilityHint={isCompleted ? 'Marks reminder as incomplete' : 'Marks reminder as complete'}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
         <View style={[
           styles.checkbox,
@@ -90,7 +100,7 @@ function TimelineReminderItem({
             <Ionicons name="checkmark" size={12} color="#FFFFFF" />
           )}
         </View>
-      </TouchableOpacity>
+      </HapticTouchable>
 
       {/* Content */}
       <View style={styles.reminderContent}>
@@ -137,12 +147,14 @@ function TimelineReminderItem({
           )}
         </View>
       </View>
-    </TouchableOpacity>
+    </HapticTouchable>
   );
 }
 
 export default function RemindersScreen() {
   const router = useRouter();
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme ?? 'light'];
 
   const { openAddSheet } = useAddReminder();
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
@@ -155,13 +167,23 @@ export default function RemindersScreen() {
   // Detail/Edit state
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   // Category change handler - clears tags
   const handleCategoryChange = useCallback((category: DockCategory) => {
     setActiveCategory(category);
     setSelectedTagIds([]); // Clear tags when selecting a category
   }, []);
+
+  const handleFilterPress = useCallback(() => {
+    Alert.alert('Filter reminders', 'Choose a reminder category', [
+      { text: 'All', onPress: () => handleCategoryChange('all') },
+      { text: 'Today', onPress: () => handleCategoryChange('today') },
+      { text: 'Scheduled', onPress: () => handleCategoryChange('scheduled') },
+      { text: 'Recurring', onPress: () => handleCategoryChange('recurring') },
+      { text: 'Completed', onPress: () => handleCategoryChange('completed') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [handleCategoryChange]);
 
   // Tag toggle handler - clears category (filters from ALL reminders)
   const handleTagToggle = useCallback((tagId: string) => {
@@ -242,12 +264,15 @@ export default function RemindersScreen() {
     return activeCategory ? CATEGORY_TITLES[activeCategory] : 'All Reminders';
   }, [activeCategory, selectedTagIds, tags]);
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
-  }, []);
+  const bottomGradientColors = useMemo(
+    () =>
+      colorScheme === 'dark'
+        ? ['transparent', 'rgba(0,0,0,0.82)', '#000000']
+        : ['transparent', 'rgba(242,242,247,0.82)', '#F2F2F7'],
+    [colorScheme]
+  );
 
-  const handleToggleComplete = (reminder: Reminder) => {
+  const handleToggleComplete = useCallback((reminder: Reminder) => {
     toggleCompletion(reminder._id as any, {
       title: reminder.title,
       notes: reminder.notes,
@@ -258,15 +283,15 @@ export default function RemindersScreen() {
       isCompleted: reminder.isCompleted,
       clientId: reminder.clientId || reminder._id,
     });
-  };
+  }, [toggleCompletion]);
 
-  const handleDelete = (id: string) => {
+  const handleDelete = useCallback((id: string) => {
     deleteReminder(id as any);
-  };
+  }, [deleteReminder]);
 
-  const handlePressReminder = (reminder: Reminder) => {
+  const handlePressReminder = useCallback((reminder: Reminder) => {
     setSelectedReminder(reminder);
-  };
+  }, []);
 
   const handleEditReminder = () => {
     if (selectedReminder) {
@@ -301,6 +326,19 @@ export default function RemindersScreen() {
     router.push('/(tabs)/settings');
   };
 
+  const renderReminderItem = useCallback(
+    ({ item }: { item: Reminder }) => (
+      <TimelineReminderItem
+        reminder={item}
+        onToggleComplete={handleToggleComplete}
+        onPress={handlePressReminder}
+      />
+    ),
+    [handlePressReminder, handleToggleComplete]
+  );
+
+  const reminderKeyExtractor = useCallback((item: Reminder) => item._id, []);
+
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
       <View style={styles.emptyIconContainer}>
@@ -315,7 +353,7 @@ export default function RemindersScreen() {
 
   return (
     <SafeAreaView
-      style={[styles.container, { backgroundColor: '#f2f2f2' }]}
+      style={[styles.container, { backgroundColor: colors.background }]}
       edges={['top']}
     >
       <Stack.Screen options={{ headerShown: false }} />
@@ -324,13 +362,15 @@ export default function RemindersScreen() {
       <View style={styles.header}>
         {/* Top row with settings */}
         <View style={styles.headerTop}>
-          <TouchableOpacity
+          <HapticTouchable
             style={styles.settingsButton}
             onPress={handleSettingsPress}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
           >
-            <Ionicons name="options-outline" size={20} color="#9ca3af" />
-          </TouchableOpacity>
+            <Ionicons name="options-outline" size={20} color={colors.textSecondary} />
+          </HapticTouchable>
         </View>
 
         {/* Title row with Filter button */}
@@ -338,10 +378,17 @@ export default function RemindersScreen() {
           <Text style={styles.title}>{title}</Text>
 
           {/* Filter button matching HTML */}
-          <TouchableOpacity style={styles.filterButton} activeOpacity={0.7}>
+          <HapticTouchable
+            style={styles.filterButton}
+            activeOpacity={0.7}
+            onPress={handleFilterPress}
+            accessibilityRole="button"
+            accessibilityLabel="Open filters"
+            accessibilityHint="Opens reminder filtering options"
+          >
             <Text style={styles.filterButtonText}>Filter</Text>
             <Ionicons name="chevron-down" size={12} color="#6b7280" />
-          </TouchableOpacity>
+          </HapticTouchable>
         </View>
       </View>
 
@@ -351,36 +398,28 @@ export default function RemindersScreen() {
       {/* Reminders List */}
       <FlatList
         data={filteredReminders}
-        keyExtractor={(item) => item._id}
-        renderItem={({ item }) => (
-          <TimelineReminderItem
-            reminder={item}
-            onToggleComplete={handleToggleComplete}
-            onPress={handlePressReminder}
-          />
-        )}
+        keyExtractor={reminderKeyExtractor}
+        renderItem={renderReminderItem}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        removeClippedSubviews
         contentContainerStyle={[
           styles.listContent,
           filteredReminders.length === 0 && styles.emptyListContent,
         ]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
         ListEmptyComponent={renderEmptyState}
       />
 
       {/* Bottom Gradient Fade - matching HTML: h-32 bg-gradient-to-t from-[#f2f2f2] */}
       <LinearGradient
-        colors={['transparent', 'rgba(242,242,242,0.8)', '#f2f2f2']}
+        colors={bottomGradientColors}
         style={styles.bottomGradient}
         pointerEvents="none"
       />
 
       {/* Add Button (FAB) */}
-      <AddButton onPress={() => {
-        haptics.light();
-        openAddSheet();
-      }} />
+      <AddButton onPress={openAddSheet} />
 
       {/* Dock Bar */}
       <DockBar

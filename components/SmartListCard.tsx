@@ -1,9 +1,9 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
-import { haptics } from '../utils/haptics';
 
 export type SmartListType = 'today' | 'scheduled' | 'recurring' | 'flagged' | 'all';
 
@@ -57,18 +57,13 @@ export function SmartListCard({ type, count, onPress }: SmartListCardProps) {
     const isDark = colorScheme === 'dark';
     const config = SMART_LIST_CONFIG[type];
 
-    const handlePress = () => {
-        haptics.light();
-        onPress();
-    };
-
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={[
                 styles.card,
                 { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' },
             ]}
-            onPress={handlePress}
+            onPress={onPress}
             activeOpacity={0.7}
         >
             <View style={styles.header}>
@@ -78,7 +73,7 @@ export function SmartListCard({ type, count, onPress }: SmartListCardProps) {
                 <Text style={[styles.count, { color: colors.text }]}>{count}</Text>
             </View>
             <Text style={[styles.label, { color: colors.textSecondary }]}>{config.label}</Text>
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 

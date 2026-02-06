@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
     FlatList,
     Platform,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder } from '../../components/ReminderItem';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
+import { Colors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useReminders } from '../../hooks/useReminders';
 
 // Timeline-style completed item matching HTML design
@@ -46,21 +48,29 @@ function CompletedItem({
     };
 
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={styles.reminderItem}
             onPress={() => onPress(reminder)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Completed reminder ${reminder.title}`}
+            accessibilityHint="Opens reminder details"
         >
             {/* Checkbox */}
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.checkboxContainer}
                 onPress={() => onToggleComplete(reminder)}
                 activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: true }}
+                accessibilityLabel={`Mark ${reminder.title} as incomplete`}
+                accessibilityHint="Moves this reminder back to active reminders"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
                 <View style={styles.checkboxCompleted}>
                     <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                 </View>
-            </TouchableOpacity>
+            </HapticTouchable>
 
             {/* Content */}
             <View style={styles.reminderContent}>
@@ -81,15 +91,17 @@ function CompletedItem({
             <View style={styles.undoHint}>
                 <Text style={styles.undoHintText}>Tap to undo</Text>
             </View>
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 
 export default function CompletedScreen() {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
     const { reminders, toggleCompletion, deleteReminder } = useReminders();
     const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
 
-    const handleToggleComplete = (reminder: Reminder) => {
+    const handleToggleComplete = useCallback((reminder: Reminder) => {
         toggleCompletion(reminder._id as any, {
             title: reminder.title,
             notes: reminder.notes,
@@ -100,15 +112,15 @@ export default function CompletedScreen() {
             isCompleted: reminder.isCompleted,
             clientId: reminder.clientId || reminder._id,
         });
-    };
+    }, [toggleCompletion]);
 
-    const handleDelete = (id: string) => {
+    const handleDelete = useCallback((id: string) => {
         deleteReminder(id as any);
-    };
+    }, [deleteReminder]);
 
-    const handlePressReminder = (reminder: Reminder) => {
+    const handlePressReminder = useCallback((reminder: Reminder) => {
         setSelectedReminder(reminder);
-    };
+    }, []);
 
     // Filter to show only completed reminders, sorted by completion date (most recent first)
     const completedReminders = reminders
@@ -133,8 +145,21 @@ export default function CompletedScreen() {
         </View>
     );
 
+    const renderCompletedItem = useCallback(
+        ({ item }: { item: Reminder }) => (
+            <CompletedItem
+                reminder={item}
+                onToggleComplete={handleToggleComplete}
+                onPress={handlePressReminder}
+            />
+        ),
+        [handlePressReminder, handleToggleComplete]
+    );
+
+    const completedKeyExtractor = useCallback((item: Reminder) => item._id, []);
+
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
             <Stack.Screen options={{ headerShown: false }} />
 
             {/* Header matching main screen design */}
@@ -153,14 +178,12 @@ export default function CompletedScreen() {
             {/* Completed List */}
             <FlatList
                 data={completedReminders}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => (
-                    <CompletedItem
-                        reminder={item}
-                        onToggleComplete={handleToggleComplete}
-                        onPress={handlePressReminder}
-                    />
-                )}
+                keyExtractor={completedKeyExtractor}
+                renderItem={renderCompletedItem}
+                initialNumToRender={12}
+                maxToRenderPerBatch={12}
+                windowSize={7}
+                removeClippedSubviews
                 contentContainerStyle={[
                     styles.listContent,
                     completedReminders.length === 0 && styles.emptyListContent,
@@ -170,7 +193,9 @@ export default function CompletedScreen() {
 
             {/* Bottom Gradient Fade */}
             <LinearGradient
-                colors={['transparent', 'rgba(242,242,242,0.8)', '#f2f2f2']}
+                colors={colorScheme === 'dark'
+                    ? ['transparent', 'rgba(0,0,0,0.82)', '#000000']
+                    : ['transparent', 'rgba(242,242,247,0.82)', '#F2F2F7']}
                 style={styles.bottomGradient}
                 pointerEvents="none"
             />
@@ -198,7 +223,6 @@ export default function CompletedScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f2f2f2',
     },
     header: {
         paddingHorizontal: 24,

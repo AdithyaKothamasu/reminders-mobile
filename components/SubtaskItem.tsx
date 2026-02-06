@@ -5,9 +5,9 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import Animated, {
     interpolate,
     useAnimatedStyle,
@@ -114,17 +114,21 @@ export function SubtaskItem({
 
     return (
         <View style={[styles.container, { backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7' }]}>
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.checkbox}
                 onPress={handleToggle}
                 activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isCompleted }}
+                accessibilityLabel={`Subtask ${title}`}
+                accessibilityHint={isCompleted ? 'Marks subtask as incomplete' : 'Marks subtask as complete'}
             >
                 <Animated.View style={[styles.checkboxInner, animatedCheckboxStyle]}>
                     <Animated.View style={animatedCheckStyle}>
                         <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     </Animated.View>
                 </Animated.View>
-            </TouchableOpacity>
+            </HapticTouchable>
 
             {isEditing ? (
                 <TextInput
@@ -138,11 +142,14 @@ export function SubtaskItem({
                     autoFocus
                 />
             ) : (
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.titleContainer}
                     onLongPress={handleLongPress}
                     delayLongPress={300}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Subtask ${title}`}
+                    accessibilityHint="Long press to edit subtask"
                 >
                     <Text
                         style={[
@@ -154,16 +161,19 @@ export function SubtaskItem({
                     >
                         {title}
                     </Text>
-                </TouchableOpacity>
+                </HapticTouchable>
             )}
 
-            <TouchableOpacity
+            <HapticTouchable
                 style={styles.deleteButton}
                 onPress={handleDelete}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete subtask ${title}`}
+                accessibilityHint="Removes this subtask"
             >
                 <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
-            </TouchableOpacity>
+            </HapticTouchable>
         </View>
     );
 }
@@ -178,7 +188,11 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     checkbox: {
-        marginRight: 10,
+        width: 44,
+        height: 44,
+        marginRight: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     checkboxInner: {
         width: 20,
@@ -204,7 +218,10 @@ const styles = StyleSheet.create({
         padding: 0,
     },
     deleteButton: {
-        marginLeft: 8,
-        padding: 4,
+        width: 44,
+        height: 44,
+        marginLeft: 4,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 });

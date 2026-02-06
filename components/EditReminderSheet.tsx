@@ -12,10 +12,10 @@ import {
     Switch,
     Text,
     TextInput,
-    TouchableOpacity,
     UIManager,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { useSetReminderTags } from '../hooks/useTags';
 import { Id } from '../lib/api';
@@ -296,18 +296,18 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
     return (
         <BottomSheet visible={visible} onClose={onClose}>
             <View style={styles.header}>
-                <TouchableOpacity onPress={onClose}>
+                <HapticTouchable onPress={onClose}>
                     <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>Edit Reminder</Text>
-                <TouchableOpacity onPress={handleSave} disabled={!title.trim()}>
+                <HapticTouchable onPress={handleSave} disabled={!title.trim()}>
                     <Text style={[
                         styles.saveButton,
                         { color: title.trim() ? colors.tint : colors.textSecondary }
                     ]}>
                         Save
                     </Text>
-                </TouchableOpacity>
+                </HapticTouchable>
             </View>
 
             <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
@@ -335,7 +335,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                     <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Priority</Text>
                     <View style={styles.priorityContainer}>
                         {priorityOptions.map((option) => (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={option.value}
                                 style={[
                                     styles.priorityButton,
@@ -357,7 +357,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                                 ]}>
                                     {option.label}
                                 </Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         ))}
                     </View>
                 </View>
@@ -369,7 +369,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                         {/* Date Accordion */}
                         <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
                             <View style={styles.accordionHeader}>
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.accordionTouchable}
                                     onPress={toggleDatePicker}
                                     activeOpacity={dateEnabled ? 0.7 : 1}
@@ -387,7 +387,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                                     ]}>
                                         {dateEnabled && dueDate ? formatDate(dueDate) : 'Off'}
                                     </Text>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                                 <Switch
                                     value={dateEnabled}
                                     onValueChange={handleDateToggle}
@@ -414,7 +414,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                         {/* Time Accordion */}
                         <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
                             <View style={styles.accordionHeader}>
-                                <TouchableOpacity
+                                <HapticTouchable
                                     style={styles.accordionTouchable}
                                     onPress={toggleTimePicker}
                                     activeOpacity={timeEnabled ? 0.7 : 1}
@@ -432,7 +432,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                                     ]}>
                                         {timeEnabled && dueTime ? formatTime(dueTime) : 'Off'}
                                     </Text>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                                 <Switch
                                     value={timeEnabled}
                                     onValueChange={handleTimeToggle}
@@ -463,7 +463,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                     <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Repeat</Text>
                     <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
                         <View style={styles.accordionHeader}>
-                            <TouchableOpacity
+                            <HapticTouchable
                                 style={styles.accordionTouchable}
                                 onPress={() => {
                                     if (recurrenceEnabled) {
@@ -485,7 +485,7 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                                 ]}>
                                     {recurrenceEnabled && recurrence ? getRecurrenceLabel(recurrence) : 'Off'}
                                 </Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                             <Switch
                                 value={recurrenceEnabled}
                                 onValueChange={handleRecurrenceToggle}
@@ -519,13 +519,13 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                 </View>
 
                 {/* Delete Button */}
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.deleteButton}
                     onPress={handleDelete}
                 >
                     <Ionicons name="trash-outline" size={20} color="#FF3B30" />
                     <Text style={styles.deleteButtonText}>Delete Reminder</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
 
             </ScrollView>
 

@@ -2,18 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     Modal,
     Platform,
     ScrollView,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { PurchasesPackage } from 'react-native-purchases';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LoadingDots } from './ui/LoadingDots';
 import { useSubscriptionContext } from './SubscriptionProvider';
 
 interface PaywallProps {
@@ -101,9 +101,9 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
             <SafeAreaView style={styles.container}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                    <HapticTouchable onPress={onClose} style={styles.closeButton}>
                         <Ionicons name="close" size={24} color="#6b7280" />
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </View>
 
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -139,7 +139,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                     {/* Loading State */}
                     {isLoading && !isPurchasing && (
                         <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color="#18181b" />
+                            <LoadingDots color="#18181b" size={8} dotSpacing={8} />
                             <Text style={styles.loadingText}>Loading plans...</Text>
                         </View>
                     )}
@@ -155,7 +155,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                     {!isLoading && packages.length > 0 && (
                         <View style={styles.packagesContainer}>
                             {packages.map(pkg => (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={pkg.identifier}
                                     style={[
                                         styles.packageCard,
@@ -185,7 +185,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                                             )}
                                         </View>
                                     </View>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             ))}
                         </View>
                     )}
@@ -203,7 +203,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                 {/* Bottom Actions */}
                 <View style={styles.bottomActions}>
                     {/* Purchase Button */}
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={[
                             styles.purchaseButton,
                             (isPurchasing || !selectedPackage) && styles.disabledButton,
@@ -213,23 +213,23 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                         activeOpacity={0.7}
                     >
                         {isPurchasing ? (
-                            <ActivityIndicator color="#FFFFFF" />
+                            <LoadingDots color="#FFFFFF" size={6} dotSpacing={6} />
                         ) : (
                             <Text style={styles.purchaseButtonText}>
                                 {selectedPackage ? `Subscribe for ${formatPrice(selectedPackage)}` : 'Select a Plan'}
                             </Text>
                         )}
-                    </TouchableOpacity>
+                    </HapticTouchable>
 
                     {/* Restore Button */}
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.restoreButton}
                         onPress={handleRestore}
                         disabled={isPurchasing}
                         activeOpacity={0.7}
                     >
                         <Text style={styles.restoreButtonText}>Restore Purchases</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
 
                     {/* Terms */}
                     <Text style={styles.termsText}>

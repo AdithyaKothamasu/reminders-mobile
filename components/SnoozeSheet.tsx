@@ -6,12 +6,13 @@ import {
     Platform,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import Animated, {
-    SlideInDown,
-    SlideOutDown
+    FadeInDown,
+    FadeOutDown,
 } from 'react-native-reanimated';
 import {
     calculateSnoozeMinutes,
@@ -36,6 +37,7 @@ export function SnoozeSheet({
     onCustom,
     onClose,
 }: SnoozeSheetProps) {
+    const reducedMotion = useReducedMotion();
     const [options, setOptions] = useState<StoredSnoozeOption[]>([]);
 
     useEffect(() => {
@@ -70,15 +72,29 @@ export function SnoozeSheet({
             onRequestClose={onClose}
         >
             <View style={styles.overlay}>
-                <TouchableOpacity
+                <HapticTouchable
                     style={StyleSheet.absoluteFill}
                     activeOpacity={1}
                     onPress={onClose}
                 />
 
                 <Animated.View
-                    entering={SlideInDown.springify().damping(15)}
-                    exiting={SlideOutDown}
+                    entering={
+                        reducedMotion
+                            ? undefined
+                            : FadeInDown.springify().damping(18).stiffness(210).withInitialValues({
+                                opacity: 0,
+                                transform: [{ translateY: 24 }, { scale: 0.98 }],
+                            })
+                    }
+                    exiting={
+                        reducedMotion
+                            ? undefined
+                            : FadeOutDown.duration(180).withInitialValues({
+                                opacity: 1,
+                                transform: [{ translateY: 0 }, { scale: 1 }],
+                            })
+                    }
                     style={styles.sheet}
                 >
                     <View style={styles.handle} />
@@ -87,7 +103,7 @@ export function SnoozeSheet({
 
                     <View style={styles.options}>
                         {options.map((option, index) => (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={option.id}
                                 style={[
                                     styles.option,
@@ -109,11 +125,11 @@ export function SnoozeSheet({
                                     size={18}
                                     color="#9ca3af"
                                 />
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         ))}
 
                         {/* Custom option */}
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={styles.option}
                             onPress={handleCustom}
                             activeOpacity={0.7}
@@ -131,16 +147,16 @@ export function SnoozeSheet({
                                 size={18}
                                 color="#9ca3af"
                             />
-                        </TouchableOpacity>
+                        </HapticTouchable>
                     </View>
 
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={styles.cancelButton}
                         onPress={onClose}
                         activeOpacity={0.7}
                     >
                         <Text style={styles.cancelText}>Cancel</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </Animated.View>
             </View>
         </Modal>
