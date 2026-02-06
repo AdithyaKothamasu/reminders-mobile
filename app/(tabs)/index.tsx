@@ -4,11 +4,11 @@ import { Stack, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
-  FlatList,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddButton } from '../../components/AddButton';
 import { DockBar, DockCategory } from '../../components/DockBar';
@@ -318,19 +318,6 @@ export default function RemindersScreen() {
     router.push('/(tabs)/settings');
   };
 
-  const renderReminderItem = useCallback(
-    ({ item }: { item: Reminder }) => (
-      <TimelineReminderItem
-        reminder={item}
-        onToggleComplete={handleToggleComplete}
-        onPress={handlePressReminder}
-      />
-    ),
-    [handlePressReminder, handleToggleComplete]
-  );
-
-  const reminderKeyExtractor = useCallback((item: Reminder) => item._id, []);
-
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
       <View style={styles.emptyIconContainer}>
@@ -350,9 +337,8 @@ export default function RemindersScreen() {
     >
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header matching HTML design */}
+      {/* Fixed header */}
       <View style={styles.header}>
-        {/* Top row with settings */}
         <View style={styles.headerTop}>
           <HapticTouchable
             style={styles.settingsButton}
@@ -365,11 +351,8 @@ export default function RemindersScreen() {
           </HapticTouchable>
         </View>
 
-        {/* Title row with Filter button */}
         <View style={styles.headerTitleRow}>
           <Text style={styles.title}>{title}</Text>
-
-          {/* Filter button matching HTML */}
           <HapticTouchable
             style={styles.filterButton}
             activeOpacity={0.7}
@@ -387,21 +370,24 @@ export default function RemindersScreen() {
       {/* Timeline line */}
       <View style={styles.timelineLine} />
 
-      {/* Reminders List */}
-      <FlatList
-        data={filteredReminders}
-        keyExtractor={reminderKeyExtractor}
-        renderItem={renderReminderItem}
-        initialNumToRender={12}
-        maxToRenderPerBatch={12}
-        windowSize={7}
-        removeClippedSubviews
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.listContent,
           filteredReminders.length === 0 && styles.emptyListContent,
         ]}
-        ListEmptyComponent={renderEmptyState}
-      />
+      >
+        {filteredReminders.length === 0
+          ? renderEmptyState()
+          : filteredReminders.map((item) => (
+            <TimelineReminderItem
+              key={item._id}
+              reminder={item}
+              onToggleComplete={handleToggleComplete}
+              onPress={handlePressReminder}
+            />
+          ))}
+      </Animated.ScrollView>
 
       {/* Bottom Gradient Fade - matching HTML: h-32 bg-gradient-to-t from-[#f2f2f2] */}
       <LinearGradient
