@@ -17,6 +17,7 @@ export interface Tag {
     _id: string;
     name: string;
     color?: string;
+    icon?: string;
 }
 
 export interface Reminder {
@@ -157,6 +158,7 @@ export function ReminderItem({
                                     key={tag._id}
                                     name={tag.name}
                                     color={tag.color}
+                                    icon={tag.icon}
                                     size="small"
                                 />
                             ))}

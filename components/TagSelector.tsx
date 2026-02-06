@@ -56,6 +56,7 @@ export function TagSelector({ selectedTagIds, onTagsChange }: TagSelectorProps) 
                             key={tag._id}
                             name={tag.name}
                             color={tag.color}
+                            icon={tag.icon}
                             selected
                             showRemoveButton
                             onRemove={() => handleRemoveTag(tag._id)}
@@ -112,6 +113,17 @@ export function TagSelectorSheet({
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [newTagName, setNewTagName] = useState('');
     const [newTagColor, setNewTagColor] = useState(TAG_COLORS[5]); // Default blue
+    const [newTagIcon, setNewTagIcon] = useState('🏷️'); // Default tag icon
+
+    // Popular Notion-style icons
+    const NOTION_ICONS = [
+        '🏷️', '📌', '⭐', '🎯', '🔥', '💡', '✨', '🎨', '📝', '📚',
+        '💼', '🏠', '🎓', '💰', '🎵', '🎮', '🏃', '🍕', '✈️', '🌟',
+        '🚀', '💻', '📱', '🎬', '📷', '🎤', '🎸', '🎹', '🎭', '🎪',
+        '🏆', '🎁', '🎈', '🎉', '🎊', '🎀', '🎂', '🍰', '☕', '🍔',
+        '🌈', '🌸', '🌺', '🌻', '🌼', '🌷', '🌹', '🍀', '🌿', '🌱',
+        '⚡', '🔔', '🔑', '🔒', '🔓', '🔗', '📎', '📍', '📢', '📣',
+    ];
 
     const filteredTags = tags.filter((tag: Tag) =>
         tag.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -133,6 +145,7 @@ export function TagSelectorSheet({
         const tagId = await createTag({
             name: newTagName.trim(),
             color: newTagColor,
+            icon: newTagIcon,
         });
 
         // Add newly created tag to selection
@@ -143,6 +156,7 @@ export function TagSelectorSheet({
         // Reset form
         setNewTagName('');
         setNewTagColor(TAG_COLORS[5]);
+        setNewTagIcon('🏷️');
         setShowCreateForm(false);
     };
 
@@ -150,6 +164,7 @@ export function TagSelectorSheet({
         setSearchQuery('');
         setShowCreateForm(false);
         setNewTagName('');
+        setNewTagIcon('🏷️');
         onClose();
     };
 
@@ -220,31 +235,68 @@ export function TagSelectorSheet({
                         </TouchableOpacity>
                     </View>
 
+                    {/* Icon Picker */}
+                    <View style={styles.pickerSection}>
+                        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
+                            ICON
+                        </Text>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.iconPicker}
+                        >
+                            {NOTION_ICONS.map((icon) => (
+                                <TouchableOpacity
+                                    key={icon}
+                                    style={[
+                                        styles.iconOption,
+                                        {
+                                            backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7',
+                                            borderColor: newTagIcon === icon ? newTagColor : 'transparent',
+                                        },
+                                        newTagIcon === icon && styles.iconOptionSelected,
+                                    ]}
+                                    onPress={() => {
+                                        haptics.light();
+                                        setNewTagIcon(icon);
+                                    }}
+                                >
+                                    <Text style={styles.iconText}>{icon}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
+
                     {/* Color Picker */}
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.colorPicker}
-                    >
-                        {TAG_COLORS.map((color) => (
-                            <TouchableOpacity
-                                key={color}
-                                style={[
-                                    styles.colorOption,
-                                    { backgroundColor: color },
-                                    newTagColor === color && styles.colorOptionSelected,
-                                ]}
-                                onPress={() => {
-                                    haptics.light();
-                                    setNewTagColor(color);
-                                }}
-                            >
-                                {newTagColor === color && (
-                                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                                )}
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
+                    <View style={styles.pickerSection}>
+                        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
+                            COLOR
+                        </Text>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.colorPicker}
+                        >
+                            {TAG_COLORS.map((color) => (
+                                <TouchableOpacity
+                                    key={color}
+                                    style={[
+                                        styles.colorOption,
+                                        { backgroundColor: color },
+                                        newTagColor === color && styles.colorOptionSelected,
+                                    ]}
+                                    onPress={() => {
+                                        haptics.light();
+                                        setNewTagColor(color);
+                                    }}
+                                >
+                                    {newTagColor === color && (
+                                        <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
                 </View>
             )}
 
@@ -278,10 +330,14 @@ export function TagSelectorSheet({
                                 <View style={styles.tagRowLeft}>
                                     <View
                                         style={[
-                                            styles.tagColorIndicator,
+                                            styles.tagIconContainer,
                                             { backgroundColor: tag.color || '#007AFF' },
                                         ]}
-                                    />
+                                    >
+                                        <Text style={styles.tagIconText}>
+                                            {tag.icon || '🏷️'}
+                                        </Text>
+                                    </View>
                                     <Text style={[styles.tagName, { color: colors.text }]}>
                                         {tag.name}
                                     </Text>
@@ -385,6 +441,34 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '600',
     },
+    pickerSection: {
+        marginBottom: 16,
+    },
+    pickerLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 0.5,
+        marginBottom: 10,
+    },
+    iconPicker: {
+        flexDirection: 'row',
+        gap: 8,
+        paddingBottom: 4,
+    },
+    iconOption: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+    },
+    iconOptionSelected: {
+        borderWidth: 2.5,
+    },
+    iconText: {
+        fontSize: 24,
+    },
     colorPicker: {
         flexDirection: 'row',
         gap: 10,
@@ -417,10 +501,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    tagColorIndicator: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+    tagIconContainer: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tagIconText: {
+        fontSize: 18,
     },
     tagName: {
         fontSize: 16,

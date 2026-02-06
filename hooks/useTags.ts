@@ -10,6 +10,7 @@ export interface Tag {
     userId: Id<'users'>;
     name: string;
     color?: string;
+    icon?: string;
     isDeleted?: boolean;
     createdAt: number;
     updatedAt: number;
@@ -29,10 +30,11 @@ export function useTags() {
 
     // Create a new tag
     const createTag = useCallback(
-        async (input: { name: string; color?: string }) => {
+        async (input: { name: string; color?: string; icon?: string }) => {
             return await createMutation({
                 name: input.name,
                 color: input.color,
+                icon: input.icon,
             });
         },
         [createMutation]

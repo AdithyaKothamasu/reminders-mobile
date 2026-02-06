@@ -8,6 +8,7 @@ import { haptics } from '../utils/haptics';
 interface TagChipProps {
     name: string;
     color?: string;
+    icon?: string;
     selected?: boolean;
     showRemoveButton?: boolean;
     onPress?: () => void;
@@ -50,6 +51,7 @@ function getContrastColor(hexColor: string): string {
 export function TagChip({
     name,
     color = '#007AFF',
+    icon,
     selected = false,
     showRemoveButton = false,
     onPress,
@@ -85,9 +87,15 @@ export function TagChip({
                 { backgroundColor, borderColor },
             ]}
         >
-            {/* Color dot when not selected */}
+            {/* Icon or color dot when not selected */}
             {!selected && (
-                <View style={[styles.colorDot, isSmall && styles.colorDotSmall, { backgroundColor: color }]} />
+                icon ? (
+                    <Text style={[styles.iconEmoji, isSmall && styles.iconEmojiSmall]}>
+                        {icon}
+                    </Text>
+                ) : (
+                    <View style={[styles.colorDot, isSmall && styles.colorDotSmall, { backgroundColor: color }]} />
+                )
             )}
 
             <Text
@@ -149,6 +157,14 @@ const styles = StyleSheet.create({
         width: 6,
         height: 6,
         borderRadius: 3,
+    },
+    iconEmoji: {
+        fontSize: 14,
+        lineHeight: 14,
+    },
+    iconEmojiSmall: {
+        fontSize: 12,
+        lineHeight: 12,
     },
     text: {
         fontSize: 14,
