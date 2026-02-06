@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useState } from 'react';
 import {
+    Alert,
     KeyboardAvoidingView,
     Platform,
     StyleSheet,
@@ -15,6 +16,15 @@ import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { haptics } from '../../utils/haptics';
 
+// Google logo as a simple SVG-like component
+function GoogleLogo() {
+    return (
+        <View style={styles.googleLogo}>
+            <Text style={styles.googleLogoText}>G</Text>
+        </View>
+    );
+}
+
 export default function SignInScreen() {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
@@ -22,6 +32,7 @@ export default function SignInScreen() {
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [loading, setLoading] = useState(false);
+    const [googleLoading] = useState(false);
     const [otpSent, setOtpSent] = useState(false);
     const [error, setError] = useState('');
 
@@ -68,6 +79,21 @@ export default function SignInScreen() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleGoogleSignIn = async () => {
+        haptics.light();
+        // TODO: Implement Google Sign-In
+        // This requires:
+        // 1. Install @react-native-google-signin/google-signin
+        // 2. Configure Google Cloud OAuth credentials
+        // 3. Add Google provider to Convex auth
+        // 4. Create a development build (not Expo Go)
+        Alert.alert(
+            'Coming Soon',
+            'Google Sign-In will be available in a future update. Please use email sign-in for now.',
+            [{ text: 'OK' }]
+        );
     };
 
     // OTP Verification Screen
@@ -197,6 +223,28 @@ export default function SignInScreen() {
                     </Text>
                 </TouchableOpacity>
 
+                {/* Divider */}
+                <View style={styles.dividerContainer}>
+                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                    <Text style={[styles.dividerText, { color: colors.textSecondary }]}>or</Text>
+                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                </View>
+
+                {/* Google Sign-In Button */}
+                <TouchableOpacity
+                    style={styles.googleButton}
+                    onPress={handleGoogleSignIn}
+                    disabled={googleLoading}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue with Google"
+                >
+                    <GoogleLogo />
+                    <Text style={styles.googleButtonText}>
+                        {googleLoading ? 'Signing in...' : 'Continue with Google'}
+                    </Text>
+                </TouchableOpacity>
+
                 <Text style={[styles.privacyText, { color: colors.textSecondary }]}>
                     By continuing, you agree to our{'\n'}
                     <Text style={[styles.privacyLink, { color: colors.text }]}>Terms of Service</Text> and{' '}
@@ -303,6 +351,62 @@ const styles = StyleSheet.create({
         fontSize: 17,
         fontWeight: '700',
         color: '#FFFFFF',
+    },
+    // Divider
+    dividerContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: 24,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 1,
+    },
+    dividerText: {
+        fontSize: 14,
+        fontWeight: '500',
+        paddingHorizontal: 16,
+    },
+    // Google Button
+    googleButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        paddingVertical: 16,
+        borderWidth: 1,
+        borderColor: '#e5e7eb',
+        gap: 12,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.06,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    googleLogo: {
+        width: 20,
+        height: 20,
+        borderRadius: 2,
+        backgroundColor: '#4285F4',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    googleLogoText: {
+        color: '#FFFFFF',
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    googleButtonText: {
+        fontSize: 17,
+        fontWeight: '600',
+        color: '#374151',
     },
     // Links
     linkContainer: {
