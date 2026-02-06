@@ -1,41 +1,123 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
     FlatList,
+    Platform,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NotificationModal } from '../../components/NotificationModal';
-import { QuickAddBar } from '../../components/QuickAddBar';
-import { ReminderDetail } from '../../components/ReminderDetail';
-import { ReminderItem } from '../../components/ReminderItem';
+import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
+import { Reminder } from '../../components/ReminderItem';
 import { SnoozeSheet } from '../../components/SnoozeSheet';
-import { Colors, ListColorKey, ListColors } from '../../constants/Colors';
+import { ListColorKey, ListColors } from '../../constants/Colors';
 import { useList } from '../../hooks/useLists';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useReminders, useSmartList } from '../../hooks/useReminders';
 import { Id } from '../../lib/api';
-// type Id<T> = string;
+import { haptics } from '../../utils/haptics';
+
+// Timeline-style reminder item
+function TimelineReminderItem({
+    reminder,
+    listColor,
+    onToggleComplete,
+    onPress,
+}: {
+    reminder: Reminder;
+    listColor: string;
+    onToggleComplete: (reminder: Reminder) => void;
+    onPress: (reminder: Reminder) => void;
+}) {
+    const isCompleted = reminder.isCompleted;
+
+    // Format due time
+    const formatDueTime = (dueAt?: number) => {
+        if (!dueAt) return null;
+        const date = new Date(dueAt);
+        const now = new Date();
+        const isToday = date.toDateString() === now.toDateString();
+
+        if (isToday) {
+            return `Due ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+        }
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    };
+
+    const dueTimeText = formatDueTime(reminder.dueAt);
+
+    return (
+        <TouchableOpacity
+            style={[styles.reminderItem, isCompleted && styles.reminderItemCompleted]}
+            onPress={() => onPress(reminder)}
+            activeOpacity={0.7}
+        >
+            {/* Checkbox */}
+            <TouchableOpacity
+                style={styles.checkboxContainer}
+                onPress={() => onToggleComplete(reminder)}
+                activeOpacity={0.7}
+            >
+                <View style={[
+                    styles.checkbox,
+                    { borderColor: listColor },
+                    isCompleted && [styles.checkboxCompleted, { backgroundColor: listColor, borderColor: listColor }],
+                ]}>
+                    {isCompleted && (
+                        <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                    )}
+                </View>
+            </TouchableOpacity>
+
+            {/* Content */}
+            <View style={styles.reminderContent}>
+                <Text
+                    style={[
+                        styles.reminderTitle,
+                        isCompleted && styles.reminderTitleCompleted,
+                    ]}
+                    numberOfLines={1}
+                >
+                    {reminder.title}
+                </Text>
+
+                {/* Meta info */}
+                {(dueTimeText || reminder.notes) && (
+                    <View style={styles.reminderMeta}>
+                        <Text
+                            style={[
+                                styles.reminderMetaText,
+                                isCompleted && styles.reminderMetaTextCompleted,
+                            ]}
+                            numberOfLines={1}
+                        >
+                            {dueTimeText || reminder.notes}
+                        </Text>
+                    </View>
+                )}
+            </View>
+        </TouchableOpacity>
+    );
+}
 
 export default function ListDetailsScreen() {
+    const router = useRouter();
     const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
 
     const isSmartList = !!type;
     const listId = !isSmartList ? (id as Id<'lists'>) : undefined;
 
     // Data hooks
-    const list = useList(listId!); // Only runs if listId is present
+    const list = useList(listId!);
     const {
         reminders: listReminders,
         createReminder,
-        updateReminder,
         toggleCompletion,
         deleteReminder
     } = useReminders(listId);
@@ -43,165 +125,223 @@ export default function ListDetailsScreen() {
     const smartReminders = useSmartList(type as any);
     const reminders = isSmartList ? smartReminders : listReminders;
 
-    const {
-        notification,
-        scheduleNotification,
-        cancelNotifications
-    } = useNotifications();
+    const { notification } = useNotifications();
 
     // State
-    const [selectedReminderId, setSelectedReminderId] = useState<string | null>(null);
-    const [isDetailVisible, setIsDetailVisible] = useState(false);
+    const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
     const [activeNotification, setActiveNotification] = useState<any>(null);
     const [showSnoozeSheet, setShowSnoozeSheet] = useState(false);
+    const [newReminderTitle, setNewReminderTitle] = useState('');
 
     // Derived state
     const listColor = isSmartList
-        ? (type === 'Today' ? colors.tint : ListColors.gray)
-        : (list?.color ? ListColors[list.color as ListColorKey] : colors.tint);
+        ? (type === 'Today' ? '#3b82f6' : '#6b7280')
+        : (list?.color ? ListColors[list.color as ListColorKey] : '#3b82f6');
 
     const listName = isSmartList ? type : list?.name;
 
+    // Filter active reminders
+    const activeReminders = reminders?.filter((r: Reminder) => !r.isCompleted) || [];
+
     // Handlers
-    const handleCreateReminder = async (title: string) => {
+    const handleCreateReminder = async () => {
+        if (!newReminderTitle.trim()) return;
+        haptics.light();
         await createReminder({
-            title,
+            title: newReminderTitle.trim(),
             listId,
-            priority: 0,
+            priority: 'low',
+        });
+        setNewReminderTitle('');
+    };
+
+    const handleToggleComplete = (reminder: Reminder) => {
+        haptics.light();
+        toggleCompletion(reminder._id as Id<'reminders'>, {
+            title: reminder.title,
+            notes: reminder.notes,
+            dueAt: reminder.dueAt,
+            priority: reminder.priority || 'low',
+            recurrence: reminder.recurrence,
+            listId: reminder.listId as any,
+            isCompleted: reminder.isCompleted,
+            clientId: reminder.clientId || reminder._id,
         });
     };
 
-    const handleReminderPress = (reminderId: string) => {
-        setSelectedReminderId(reminderId);
-        setIsDetailVisible(true);
+    const handleReminderPress = (reminder: Reminder) => {
+        setSelectedReminder(reminder);
     };
 
-    const handleSaveDetail = async (data: any) => {
-        if (data._id) {
-            await updateReminder({
-                id: data._id,
-                title: data.title,
-                notes: data.notes,
-                dueAt: data.dueAt,
-                priority: data.priority,
-                listId: data.listId,
-            });
-
-            // Handle notification scheduling if due date changed
-            if (data.dueAt) {
-                await cancelNotifications(data._id);
-                if (data.dueAt > Date.now()) {
-                    await scheduleNotification(
-                        data._id,
-                        data.title,
-                        new Date(data.dueAt),
-                        data.notes
-                    );
-                }
-            }
-        } else {
-            // Logic for new reminder from detail view (if supported)
-        }
-    };
-
-    // Notification handling logic
+    // Notification handling
     useEffect(() => {
         if (notification) {
-            // Show custom modal instead of navigating
             setActiveNotification(notification.request.content.data);
         }
     }, [notification]);
 
+    const renderEmptyState = () => (
+        <View style={styles.emptyState}>
+            <View style={[styles.emptyIconContainer, { backgroundColor: `${listColor}15` }]}>
+                <Ionicons name="list-outline" size={48} color={listColor} />
+            </View>
+            <Text style={styles.emptyTitle}>No Reminders</Text>
+            <Text style={styles.emptySubtitle}>
+                Add your first reminder to this list
+            </Text>
+        </View>
+    );
+
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-            <Stack.Screen
-                options={{
-                    headerShown: true,
-                    headerTitle: '',
-                    headerBackTitle: 'Lists',
-                    headerTintColor: listColor,
-                    headerRight: () => (
-                        <TouchableOpacity>
-                            <Ionicons name="ellipsis-horizontal-circle" size={24} color={listColor} />
+        <SafeAreaView style={styles.container} edges={['top']}>
+            <Stack.Screen options={{ headerShown: false }} />
+
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity
+                    style={styles.backButton}
+                    onPress={() => router.back()}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="chevron-back" size={24} color={listColor} />
+                    <Text style={[styles.backButtonText, { color: listColor }]}>Back</Text>
+                </TouchableOpacity>
+
+                <View style={styles.headerTitleRow}>
+                    <View style={[styles.listIcon, { backgroundColor: listColor }]}>
+                        <Ionicons name="list" size={16} color="#FFFFFF" />
+                    </View>
+                    <Text style={styles.title}>{listName}</Text>
+                </View>
+
+                <Text style={styles.subtitle}>
+                    {activeReminders.length} {activeReminders.length === 1 ? 'reminder' : 'reminders'}
+                </Text>
+            </View>
+
+            {/* Timeline line */}
+            <View style={styles.timelineLine} />
+
+            {/* Reminders List */}
+            <FlatList
+                data={activeReminders}
+                keyExtractor={(item) => item._id}
+                renderItem={({ item }) => (
+                    <TimelineReminderItem
+                        reminder={item}
+                        listColor={listColor}
+                        onToggleComplete={handleToggleComplete}
+                        onPress={handleReminderPress}
+                    />
+                )}
+                contentContainerStyle={[
+                    styles.listContent,
+                    activeReminders.length === 0 && styles.emptyListContent,
+                ]}
+                ListEmptyComponent={renderEmptyState}
+            />
+
+            {/* Bottom Gradient */}
+            <LinearGradient
+                colors={['transparent', 'rgba(242,242,242,0.8)', '#f2f2f2']}
+                style={styles.bottomGradient}
+                pointerEvents="none"
+            />
+
+            {/* Quick Add Bar */}
+            <View style={styles.quickAddContainer}>
+                <View style={styles.quickAddCard}>
+                    <TouchableOpacity
+                        style={[styles.addIcon, { backgroundColor: listColor }]}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons name="add" size={20} color="#FFFFFF" />
+                    </TouchableOpacity>
+                    <TextInput
+                        style={styles.quickAddInput}
+                        placeholder="Add a reminder..."
+                        placeholderTextColor="#9ca3af"
+                        value={newReminderTitle}
+                        onChangeText={setNewReminderTitle}
+                        onSubmitEditing={handleCreateReminder}
+                        returnKeyType="done"
+                    />
+                    {newReminderTitle.trim() && (
+                        <TouchableOpacity
+                            style={styles.submitButton}
+                            onPress={handleCreateReminder}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.submitButtonText, { color: listColor }]}>Add</Text>
                         </TouchableOpacity>
-                    ),
+                    )}
+                </View>
+            </View>
+
+            {/* Reminder Detail Sheet */}
+            <ReminderDetailSheet
+                visible={!!selectedReminder}
+                reminder={selectedReminder}
+                onClose={() => setSelectedReminder(null)}
+                onToggleComplete={() => {
+                    if (selectedReminder) {
+                        handleToggleComplete(selectedReminder);
+                    }
+                }}
+                onDelete={() => {
+                    if (selectedReminder) {
+                        deleteReminder(selectedReminder._id as Id<'reminders'>);
+                        setSelectedReminder(null);
+                    }
                 }}
             />
 
-            <View style={styles.header}>
-                <Text style={[styles.title, { color: listColor }]}>{listName}</Text>
-            </View>
-
-            <FlatList
-                data={reminders}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => (
-                    <ReminderItem
-                        reminder={{
-                            ...item,
-                            listColor: listColor,
-                        }}
-                        onToggleComplete={(id, status) => toggleCompletion(id as Id<'reminders'>, status)}
-                        onPress={() => handleReminderPress(item._id)}
-                        onDelete={(id) => deleteReminder(id as Id<'reminders'>)}
-                        onTogglePriority={(id, pr) => updateReminder({ id: id as Id<'reminders'>, priority: pr })}
-                    />
-                )}
-                contentContainerStyle={styles.listContent}
-            />
-
-            <QuickAddBar onAdd={handleCreateReminder} placeholder="New Reminder" />
-
-            {selectedReminderId && (
-                <ReminderDetail
-                    visible={isDetailVisible}
-                    reminder={reminders?.find((r: any) => r._id === selectedReminderId)}
-                    onSave={handleSaveDetail}
-                    onDelete={() => {
-                        deleteReminder(selectedReminderId as Id<'reminders'>);
-                        setIsDetailVisible(false);
-                    }}
-                    onClose={() => setIsDetailVisible(false)}
-                />
-            )}
-
-            {/* Interactive Notification Components */}
+            {/* Notification Modal */}
             <NotificationModal
                 visible={!!activeNotification}
                 data={activeNotification}
                 onComplete={() => {
                     if (activeNotification?.reminderId) {
-                        toggleCompletion(activeNotification.reminderId, false); // Mark as done
+                        const r = reminders?.find((rem: Reminder) => rem._id === activeNotification.reminderId);
+                        if (r) {
+                            toggleCompletion(activeNotification.reminderId, {
+                                title: r.title,
+                                notes: r.notes,
+                                dueAt: r.dueAt,
+                                priority: r.priority || 'low',
+                                recurrence: r.recurrence,
+                                listId: r.listId,
+                                isCompleted: r.isCompleted,
+                                clientId: r.clientId || r._id,
+                            });
+                        }
                         setActiveNotification(null);
                     }
                 }}
                 onSnooze={() => setShowSnoozeSheet(true)}
                 onReschedule={() => {
-                    // Open date picker logic
                     setActiveNotification(null);
                 }}
                 onViewDetails={() => {
                     if (activeNotification?.reminderId) {
-                        handleReminderPress(activeNotification.reminderId);
+                        const reminder = reminders?.find((r: any) => r._id === activeNotification.reminderId);
+                        if (reminder) setSelectedReminder(reminder);
                         setActiveNotification(null);
                     }
                 }}
                 onDismiss={() => setActiveNotification(null)}
             />
 
+            {/* Snooze Sheet */}
             <SnoozeSheet
                 visible={showSnoozeSheet}
-                onSelect={(minutes) => {
-                    // Reschedule notification logic
+                onSelect={() => {
                     setShowSnoozeSheet(false);
                     setActiveNotification(null);
                 }}
-                onCustom={() => {
-                    // Open custom picker
-                }}
+                onCustom={() => { }}
                 onClose={() => setShowSnoozeSheet(false)}
             />
-
         </SafeAreaView>
     );
 }
@@ -209,16 +349,203 @@ export default function ListDetailsScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: '#f2f2f2',
     },
+    // Header
     header: {
-        paddingHorizontal: 20,
-        paddingBottom: 10,
+        paddingHorizontal: 24,
+        paddingTop: 8,
+        paddingBottom: 16,
+    },
+    backButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: -8,
+        marginBottom: 16,
+    },
+    backButtonText: {
+        fontSize: 17,
+        fontWeight: '500',
+    },
+    headerTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    listIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     title: {
         fontSize: 34,
         fontWeight: '800',
+        letterSpacing: -0.5,
+        color: '#111827',
     },
+    subtitle: {
+        fontSize: 15,
+        fontWeight: '500',
+        color: '#6b7280',
+        marginTop: 4,
+        marginLeft: 44,
+    },
+    // Timeline
+    timelineLine: {
+        position: 'absolute',
+        left: 34,
+        top: 160,
+        bottom: 0,
+        width: 1,
+        backgroundColor: '#e5e7eb',
+        zIndex: -1,
+    },
+    // List
     listContent: {
-        paddingBottom: 100,
+        paddingHorizontal: 24,
+        paddingTop: 16,
+        paddingBottom: 140,
+    },
+    emptyListContent: {
+        flex: 1,
+    },
+    // Reminder Item
+    reminderItem: {
+        flexDirection: 'row',
+        gap: 20,
+        marginBottom: 32,
+        alignItems: 'flex-start',
+    },
+    reminderItemCompleted: {
+        opacity: 0.4,
+    },
+    checkboxContainer: {
+        zIndex: 10,
+    },
+    checkbox: {
+        width: 20,
+        height: 20,
+        marginTop: 6,
+        borderRadius: 10,
+        borderWidth: 2,
+        backgroundColor: '#f2f2f2',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    checkboxCompleted: {},
+    reminderContent: {
+        flex: 1,
+        paddingTop: 2,
+    },
+    reminderTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#111827',
+        lineHeight: 22,
+    },
+    reminderTitleCompleted: {
+        textDecorationLine: 'line-through',
+        color: '#6b7280',
+    },
+    reminderMeta: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    reminderMetaText: {
+        fontSize: 12,
+        color: '#6b7280',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    reminderMetaTextCompleted: {
+        textDecorationLine: 'line-through',
+    },
+    // Empty State
+    emptyState: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 40,
+    },
+    emptyIconContainer: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 24,
+    },
+    emptyTitle: {
+        fontSize: 22,
+        fontWeight: '700',
+        marginBottom: 8,
+        color: '#111827',
+    },
+    emptySubtitle: {
+        fontSize: 16,
+        textAlign: 'center',
+        lineHeight: 24,
+        color: '#6b7280',
+    },
+    // Bottom Gradient
+    bottomGradient: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 120,
+        zIndex: 20,
+    },
+    // Quick Add
+    quickAddContainer: {
+        position: 'absolute',
+        bottom: 24,
+        left: 16,
+        right: 16,
+        zIndex: 30,
+    },
+    quickAddCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.95)' : '#FFFFFF',
+        borderRadius: 16,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        gap: 12,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.1,
+                shadowRadius: 24,
+            },
+            android: {
+                elevation: 8,
+            },
+        }),
+    },
+    addIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quickAddInput: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '500',
+        color: '#111827',
+        paddingVertical: 8,
+    },
+    submitButton: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    submitButtonText: {
+        fontSize: 16,
+        fontWeight: '700',
     },
 });

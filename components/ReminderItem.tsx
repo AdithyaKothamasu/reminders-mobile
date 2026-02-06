@@ -1,8 +1,6 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors, PriorityColors } from '../constants/Colors';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { RecurrenceConfig } from '../types/recurrence';
 import { formatDate, isOverdue } from '../utils/date';
 import { haptics } from '../utils/haptics';
@@ -14,7 +12,6 @@ export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 
 /**
  * Simplified Tag type for display purposes
- * Uses string _id to avoid type conflicts with full backend Tag type
  */
 export interface Tag {
     _id: string;
@@ -45,6 +42,13 @@ interface ReminderItemProps {
     onTogglePriority: (id: string, newPriority: PriorityLevel) => void;
 }
 
+const priorityColors: Record<PriorityLevel, string> = {
+    low: '#6b7280',
+    medium: '#3b82f6',
+    high: '#f59e0b',
+    urgent: '#dc2626',
+};
+
 export function ReminderItem({
     reminder,
     onToggleComplete,
@@ -52,9 +56,6 @@ export function ReminderItem({
     onDelete,
     onTogglePriority,
 }: ReminderItemProps) {
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-
     const handlePress = () => {
         haptics.light();
         onPress(reminder);
@@ -77,15 +78,16 @@ export function ReminderItem({
     };
 
     const hasPriority = reminder.priority && reminder.priority !== 'low';
+    const priorityColor = reminder.priority ? priorityColors[reminder.priority] : '#6b7280';
 
     const leftActions: SwipeAction[] = [
         {
             label: 'Flag',
-            color: PriorityColors[3],
+            color: '#f59e0b',
             icon: (
                 <Ionicons
                     name={hasPriority ? 'flag' : 'flag-outline'}
-                    size={24}
+                    size={22}
                     color="#FFFFFF"
                 />
             ),
@@ -96,8 +98,8 @@ export function ReminderItem({
     const rightActions: SwipeAction[] = [
         {
             label: 'Delete',
-            color: colors.destructive,
-            icon: <Ionicons name="trash-outline" size={24} color="#FFFFFF" />,
+            color: '#dc2626',
+            icon: <Ionicons name="trash-outline" size={22} color="#FFFFFF" />,
             onPress: handleDelete,
         },
     ];
@@ -107,7 +109,7 @@ export function ReminderItem({
     return (
         <SwipeableRow leftActions={leftActions} rightActions={rightActions}>
             <TouchableOpacity
-                style={[styles.container, { backgroundColor: colors.cardBackground }]}
+                style={styles.container}
                 onPress={handlePress}
                 activeOpacity={0.7}
             >
@@ -115,7 +117,7 @@ export function ReminderItem({
                     <Checkbox
                         checked={reminder.isCompleted}
                         onToggle={handleToggleComplete}
-                        color={reminder.listColor || colors.tint}
+                        color={reminder.listColor || '#18181b'}
                     />
                 </View>
 
@@ -123,8 +125,7 @@ export function ReminderItem({
                     <Text
                         style={[
                             styles.title,
-                            { color: colors.text },
-                            reminder.isCompleted && [styles.titleCompleted, { color: colors.textSecondary }],
+                            reminder.isCompleted && styles.titleCompleted,
                         ]}
                         numberOfLines={1}
                     >
@@ -132,7 +133,7 @@ export function ReminderItem({
                     </Text>
 
                     {reminder.notes && (
-                        <Text style={[styles.notes, { color: colors.textSecondary }]} numberOfLines={1}>
+                        <Text style={styles.notes} numberOfLines={1}>
                             {reminder.notes}
                         </Text>
                     )}
@@ -141,8 +142,7 @@ export function ReminderItem({
                         <Text
                             style={[
                                 styles.dueDate,
-                                { color: colors.textSecondary },
-                                isOverdueReminder && { color: colors.destructive },
+                                isOverdueReminder && styles.dueDateOverdue,
                             ]}
                         >
                             {formatDate(reminder.dueAt)}
@@ -161,7 +161,7 @@ export function ReminderItem({
                                 />
                             ))}
                             {reminder.tags.length > 3 && (
-                                <Text style={[styles.moreTagsText, { color: colors.textSecondary }]}>
+                                <Text style={styles.moreTagsText}>
                                     +{reminder.tags.length - 3}
                                 </Text>
                             )}
@@ -173,16 +173,16 @@ export function ReminderItem({
                     <View style={styles.priorityContainer}>
                         <Ionicons
                             name="flag"
-                            size={20}
-                            color={colors.tint}
+                            size={18}
+                            color={priorityColor}
                         />
                     </View>
                 )}
 
                 <Ionicons
                     name="chevron-forward"
-                    size={20}
-                    color={colors.textSecondary}
+                    size={18}
+                    color="#9ca3af"
                 />
             </TouchableOpacity>
         </SwipeableRow>
@@ -193,40 +193,65 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.9)' : '#FFFFFF',
+        borderRadius: 14,
+        marginBottom: 8,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.04,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
     },
     checkboxContainer: {
-        marginRight: 12,
+        marginRight: 14,
     },
     content: {
         flex: 1,
     },
     title: {
         fontSize: 16,
+        fontWeight: '600',
+        color: '#111827',
         marginBottom: 2,
     },
     titleCompleted: {
         textDecorationLine: 'line-through',
+        color: '#9ca3af',
     },
     notes: {
         fontSize: 14,
+        color: '#6b7280',
         marginBottom: 2,
     },
     dueDate: {
         fontSize: 13,
+        color: '#6b7280',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    dueDateOverdue: {
+        color: '#dc2626',
     },
     priorityContainer: {
-        marginRight: 8,
+        marginRight: 10,
     },
     tagsContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 4,
-        marginTop: 4,
+        marginTop: 6,
     },
     moreTagsText: {
-        fontSize: 12,
-        fontWeight: '500',
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#9ca3af',
         paddingHorizontal: 6,
         paddingVertical: 2,
     },

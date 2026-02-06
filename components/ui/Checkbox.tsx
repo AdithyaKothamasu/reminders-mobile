@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity } from 'react-native';
 import Animated, {
     interpolate,
     useAnimatedStyle,
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
-import { Colors } from '../../constants/Colors';
 import { haptics } from '../../utils/haptics';
 
 interface CheckboxProps {
@@ -20,8 +19,8 @@ interface CheckboxProps {
 export function Checkbox({
     checked,
     onToggle,
-    color = Colors.light.tint,
-    size = 24,
+    color = '#18181b',
+    size = 22,
 }: CheckboxProps) {
     const progress = useSharedValue(checked ? 1 : 0);
 
@@ -41,7 +40,7 @@ export function Checkbox({
 
         return {
             backgroundColor: backgroundColor === 1 ? color : 'transparent',
-            borderColor: color,
+            borderColor: backgroundColor === 1 ? color : '#d1d5db',
         };
     });
 
@@ -74,7 +73,7 @@ export function Checkbox({
                 ]}
             >
                 <Animated.View style={animatedCheckStyle}>
-                    <Ionicons name="checkmark" size={size * 0.7} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={size * 0.65} color="#FFFFFF" />
                 </Animated.View>
             </Animated.View>
         </TouchableOpacity>
@@ -86,5 +85,16 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         alignItems: 'center',
         justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.08,
+                shadowRadius: 2,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
     },
 });

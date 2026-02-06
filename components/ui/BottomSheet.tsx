@@ -1,4 +1,3 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { BlurView } from 'expo-blur';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Dimensions, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -17,15 +16,15 @@ interface BottomSheetProps {
     visible: boolean;
     onClose: () => void;
     children: React.ReactNode;
-    height?: number; // Explicit height
-    snapPoints?: number[]; // Percentages, e.g. [0.5, 0.9]
+    height?: number;
+    snapPoints?: number[];
     title?: string;
 }
 
 const SPRING_CONFIG = {
     damping: 50,
     stiffness: 200,
-    overshootClamping: true, // Prevent shooting past the target
+    overshootClamping: true,
 };
 
 export const BottomSheet = ({
@@ -34,14 +33,10 @@ export const BottomSheet = ({
     children,
     height,
 }: BottomSheetProps) => {
-    const colorScheme = useColorScheme();
-    const isDark = colorScheme === 'dark';
-
     const sheetHeight = height || SCREEN_HEIGHT * 0.8;
     const translateY = useSharedValue(SCREEN_HEIGHT);
     const opacity = useSharedValue(0);
 
-    // We need to sync visibility state to handle close animation
     const [isVisible, setIsVisible] = useState(visible);
 
     const closeSheet = useCallback(() => {
@@ -56,8 +51,6 @@ export const BottomSheet = ({
     const openSheet = useCallback(() => {
         'worklet';
         setIsVisible(true);
-        // Reset to initial position before animating in if needed, 
-        // but spring handles from current position.
         translateY.value = withSpring(0, SPRING_CONFIG);
         opacity.value = withTiming(1, { duration: 200 });
     }, [translateY, opacity]);
@@ -68,7 +61,6 @@ export const BottomSheet = ({
         } else {
             closeSheet();
         }
-        // removing openSheet and closeSheet from deps to avoid re-triggering on prop changes like children updates
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visible]);
 
@@ -100,8 +92,6 @@ export const BottomSheet = ({
 
     if (!isVisible && !visible) return null;
 
-    const sheetBackground = isDark ? '#2C2C2E' : '#F2F2F7';
-
     return (
         <Modal
             transparent
@@ -117,7 +107,7 @@ export const BottomSheet = ({
                         {Platform.OS === 'ios' ? (
                             <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
                         ) : (
-                            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} />
+                            <View style={[StyleSheet.absoluteFill, styles.androidBackdrop]} />
                         )}
                     </Pressable>
                 </Animated.View>
@@ -127,15 +117,12 @@ export const BottomSheet = ({
                     <Animated.View
                         style={[
                             styles.sheet,
-                            {
-                                backgroundColor: sheetBackground,
-                                height: sheetHeight,
-                            },
+                            { height: sheetHeight },
                             animatedStyle,
                         ]}
                     >
                         <View style={styles.handleContainer}>
-                            <View style={[styles.handle, { backgroundColor: isDark ? '#48484A' : '#C7C7CC' }]} />
+                            <View style={styles.handle} />
                         </View>
                         {children}
                     </Animated.View>
@@ -153,19 +140,35 @@ const styles = StyleSheet.create({
     backdrop: {
         ...StyleSheet.absoluteFillObject,
     },
+    androidBackdrop: {
+        backgroundColor: 'rgba(0,0,0,0.5)',
+    },
     sheet: {
         width: '100%',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
         overflow: 'hidden',
+        backgroundColor: '#f2f2f2',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: -8 },
+                shadowOpacity: 0.1,
+                shadowRadius: 24,
+            },
+            android: {
+                elevation: 16,
+            },
+        }),
     },
     handleContainer: {
         alignItems: 'center',
-        paddingVertical: 10,
+        paddingVertical: 12,
     },
     handle: {
-        width: 36,
+        width: 40,
         height: 5,
-        borderRadius: 2.5,
+        borderRadius: 3,
+        backgroundColor: '#d1d5db',
     },
 });

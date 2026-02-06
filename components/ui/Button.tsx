@@ -1,13 +1,13 @@
 import React from 'react';
 import {
     ActivityIndicator,
+    Platform,
     StyleSheet,
     Text,
     TextStyle,
     TouchableOpacity,
     ViewStyle,
 } from 'react-native';
-import { Colors } from '../../constants/Colors';
 import { haptics } from '../../utils/haptics';
 
 interface ButtonProps {
@@ -61,7 +61,7 @@ export function Button({
         >
             {loading ? (
                 <ActivityIndicator
-                    color={variant === 'primary' ? '#FFFFFF' : Colors.light.tint}
+                    color={variant === 'secondary' ? '#18181b' : '#FFFFFF'}
                 />
             ) : (
                 <Text style={textStyles}>{title}</Text>
@@ -72,35 +72,48 @@ export function Button({
 
 const styles = StyleSheet.create({
     button: {
-        borderRadius: 10,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
     },
     button_small: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
     },
     button_medium: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
+        paddingHorizontal: 18,
+        paddingVertical: 12,
     },
     button_large: {
         paddingHorizontal: 24,
-        paddingVertical: 14,
+        paddingVertical: 16,
     },
     button_primary: {
-        backgroundColor: Colors.light.tint,
+        backgroundColor: '#18181b',
     },
     button_secondary: {
         backgroundColor: 'transparent',
-        borderWidth: 1,
-        borderColor: Colors.light.tint,
+        borderWidth: 1.5,
+        borderColor: '#e5e7eb',
     },
     button_destructive: {
-        backgroundColor: Colors.light.destructive,
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fecaca',
     },
     button_disabled: {
-        opacity: 0.5,
+        opacity: 0.4,
     },
     text: {
         fontWeight: '600',
@@ -112,16 +125,16 @@ const styles = StyleSheet.create({
         fontSize: 16,
     },
     text_large: {
-        fontSize: 18,
+        fontSize: 17,
     },
     text_primary: {
         color: '#FFFFFF',
     },
     text_secondary: {
-        color: Colors.light.tint,
+        color: '#18181b',
     },
     text_destructive: {
-        color: '#FFFFFF',
+        color: '#dc2626',
     },
     text_disabled: {
         opacity: 0.5,

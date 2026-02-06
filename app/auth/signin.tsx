@@ -1,4 +1,5 @@
 import { useAuthActions } from '@convex-dev/auth/react';
+import { BlurView } from 'expo-blur';
 import React, { useState } from 'react';
 import {
     KeyboardAvoidingView,
@@ -9,8 +10,6 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
-import { Button } from '../../components/ui/Button';
-import { Colors } from '../../constants/Colors';
 import { haptics } from '../../utils/haptics';
 
 export default function SignInScreen() {
@@ -57,7 +56,6 @@ export default function SignInScreen() {
 
             await signIn('resend', { email: email.trim(), code: otp.trim() });
             haptics.success();
-            // Auth state will update automatically and redirect via _layout.tsx
         } catch (err) {
             console.error('Verify OTP error:', err);
             setError('Invalid verification code. Please try again.');
@@ -76,35 +74,43 @@ export default function SignInScreen() {
             >
                 <View style={styles.content}>
                     <View style={styles.iconContainer}>
+                        <Text style={styles.iconEmoji}>✉️</Text>
                     </View>
-                    <Text style={styles.title}>Enter verification code</Text>
+                    <Text style={styles.title}>Check your inbox</Text>
                     <Text style={styles.subtitle}>
                         We&apos;ve sent a 6-digit code to{'\n'}
                         <Text style={styles.email}>{email}</Text>
                     </Text>
 
-                    <View style={styles.form}>
+                    {/* OTP Input Card */}
+                    <View style={styles.inputCard}>
+                        {Platform.OS === 'ios' && (
+                            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+                        )}
                         <TextInput
-                            style={[styles.input, styles.otpInput]}
-                            placeholder="Enter 6-digit code"
-                            placeholderTextColor={Colors.light.textSecondary}
+                            style={styles.otpInput}
+                            placeholder="000000"
+                            placeholderTextColor="#d1d5db"
                             value={otp}
                             onChangeText={setOtp}
                             keyboardType="number-pad"
                             maxLength={6}
                             autoFocus
                         />
-
-                        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-                        <Button
-                            title={loading ? 'Verifying...' : 'Verify Code'}
-                            onPress={handleVerifyOtp}
-                            loading={loading}
-                            disabled={loading || otp.length < 6}
-                            size="large"
-                        />
                     </View>
+
+                    {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                    <TouchableOpacity
+                        style={[styles.button, (loading || otp.length < 6) && styles.buttonDisabled]}
+                        onPress={handleVerifyOtp}
+                        disabled={loading || otp.length < 6}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.buttonText}>
+                            {loading ? 'Verifying...' : 'Verify Code'}
+                        </Text>
+                    </TouchableOpacity>
 
                     <TouchableOpacity
                         onPress={() => {
@@ -112,9 +118,9 @@ export default function SignInScreen() {
                             setOtp('');
                             setError('');
                         }}
-                        style={styles.backLinkContainer}
+                        style={styles.linkContainer}
                     >
-                        <Text style={styles.backLink}>Use different email</Text>
+                        <Text style={styles.link}>Use different email</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -140,16 +146,20 @@ export default function SignInScreen() {
                     <Text style={styles.iconEmoji}>🔔</Text>
                 </View>
 
-                <Text style={styles.title}>Welcome to Reminders</Text>
+                <Text style={styles.title}>Welcome back</Text>
                 <Text style={styles.subtitle}>
-                    Sign in with your email to get started
+                    Sign in to sync your reminders{'\n'}across all your devices
                 </Text>
 
-                <View style={styles.form}>
+                {/* Email Input Card */}
+                <View style={styles.inputCard}>
+                    {Platform.OS === 'ios' && (
+                        <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+                    )}
                     <TextInput
                         style={styles.input}
-                        placeholder="Email address"
-                        placeholderTextColor={Colors.light.textSecondary}
+                        placeholder="you@example.com"
+                        placeholderTextColor="#9ca3af"
                         value={email}
                         onChangeText={setEmail}
                         keyboardType="email-address"
@@ -157,20 +167,25 @@ export default function SignInScreen() {
                         autoComplete="email"
                         autoCorrect={false}
                     />
-
-                    {error ? <Text style={styles.error}>{error}</Text> : null}
-
-                    <Button
-                        title={loading ? 'Sending...' : 'Send Verification Code'}
-                        onPress={handleRequestOtp}
-                        loading={loading}
-                        disabled={loading || !email.trim()}
-                        size="large"
-                    />
                 </View>
 
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                <TouchableOpacity
+                    style={[styles.button, (loading || !email.trim()) && styles.buttonDisabled]}
+                    onPress={handleRequestOtp}
+                    disabled={loading || !email.trim()}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.buttonText}>
+                        {loading ? 'Sending...' : 'Continue with Email'}
+                    </Text>
+                </TouchableOpacity>
+
                 <Text style={styles.privacyText}>
-                    By continuing, you agree to our Terms of Service and Privacy Policy
+                    By continuing, you agree to our{'\n'}
+                    <Text style={styles.privacyLink}>Terms of Service</Text> and{' '}
+                    <Text style={styles.privacyLink}>Privacy Policy</Text>
                 </Text>
             </View>
         </KeyboardAvoidingView>
@@ -180,7 +195,7 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.light.background,
+        backgroundColor: '#f2f2f2',
     },
     content: {
         flex: 1,
@@ -189,66 +204,103 @@ const styles = StyleSheet.create({
     },
     iconContainer: {
         alignItems: 'center',
-        marginBottom: 32,
+        marginBottom: 24,
     },
     iconEmoji: {
-        fontSize: 72,
+        fontSize: 64,
     },
     title: {
-        fontSize: 32,
-        fontWeight: '700',
-        color: Colors.light.text,
+        fontSize: 34,
+        fontWeight: '800',
+        letterSpacing: -0.5,
+        color: '#111827',
         textAlign: 'center',
         marginBottom: 12,
     },
     subtitle: {
         fontSize: 17,
-        color: Colors.light.textSecondary,
+        color: '#6b7280',
         textAlign: 'center',
-        marginBottom: 48,
+        marginBottom: 40,
         lineHeight: 24,
     },
-    form: {
-        gap: 16,
+    // Input Card
+    inputCard: {
+        borderRadius: 16,
+        overflow: 'hidden',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.4)',
+        marginBottom: 16,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
     },
     input: {
         fontSize: 17,
-        color: Colors.light.text,
-        paddingVertical: 16,
-        paddingHorizontal: 16,
-        backgroundColor: Colors.light.cardBackground,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: Colors.light.border,
+        fontWeight: '500',
+        color: '#111827',
+        paddingVertical: 18,
+        paddingHorizontal: 20,
     },
     otpInput: {
         textAlign: 'center',
-        fontSize: 24,
-        letterSpacing: 8,
-        fontWeight: '600',
+        fontSize: 32,
+        letterSpacing: 12,
+        fontWeight: '700',
+        color: '#111827',
+        paddingVertical: 20,
+        paddingHorizontal: 20,
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     error: {
         fontSize: 14,
-        color: Colors.light.destructive,
+        fontWeight: '500',
+        color: '#dc2626',
         textAlign: 'center',
+        marginBottom: 16,
     },
-    privacyText: {
-        fontSize: 13,
-        color: Colors.light.textSecondary,
-        textAlign: 'center',
-        marginTop: 32,
-        lineHeight: 18,
+    // Button
+    button: {
+        backgroundColor: '#18181b',
+        borderRadius: 14,
+        paddingVertical: 16,
+        alignItems: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.15,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 4,
+            },
+        }),
     },
-    email: {
-        fontWeight: '600',
-        color: Colors.light.tint,
+    buttonDisabled: {
+        opacity: 0.4,
     },
-    backLinkContainer: {
-        marginTop: 32,
-    },
-    backLink: {
+    buttonText: {
         fontSize: 17,
-        color: Colors.light.tint,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+    // Links
+    linkContainer: {
+        marginTop: 28,
+    },
+    link: {
+        fontSize: 16,
+        color: '#111827',
         textAlign: 'center',
         fontWeight: '600',
     },
@@ -257,7 +309,24 @@ const styles = StyleSheet.create({
     },
     resendLink: {
         fontSize: 15,
-        color: Colors.light.textSecondary,
+        color: '#6b7280',
         textAlign: 'center',
+        fontWeight: '500',
+    },
+    email: {
+        fontWeight: '700',
+        color: '#111827',
+    },
+    // Privacy
+    privacyText: {
+        fontSize: 13,
+        color: '#9ca3af',
+        textAlign: 'center',
+        marginTop: 32,
+        lineHeight: 20,
+    },
+    privacyLink: {
+        color: '#6b7280',
+        fontWeight: '600',
     },
 });

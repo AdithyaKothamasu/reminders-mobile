@@ -15,33 +15,31 @@ export function AddButton({ onPress }: AddButtonProps) {
         <TouchableOpacity
             style={styles.button}
             onPress={onPress}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
         >
-            <Ionicons name="add" size={28} color="#FFFFFF" />
+            <Ionicons name="add" size={26} color="#FFFFFF" />
         </TouchableOpacity>
     );
 }
 
 const styles = StyleSheet.create({
     button: {
-        // Matching HTML: absolute bottom-[6.5rem] right-5 z-40 w-14 h-14 bg-red-700 rounded-full
         position: 'absolute',
-        bottom: 104, // 6.5rem ≈ 104px (above the 72px dock + 24px bottom)
-        right: 20, // right-5
-        width: 56, // w-14
-        height: 56, // h-14
-        borderRadius: 28,
-        backgroundColor: '#B91C1C', // bg-red-700
+        bottom: 104,
+        right: 20,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: '#18181b', // Updated to match new design language
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 40,
-        // Shadow matching HTML: shadow-[0_8px_30px_rgb(185,28,28,0.3)]
         ...Platform.select({
             ios: {
-                shadowColor: 'rgb(185, 28, 28)',
+                shadowColor: '#000',
                 shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.3,
-                shadowRadius: 30,
+                shadowOpacity: 0.15,
+                shadowRadius: 20,
             },
             android: {
                 elevation: 8,

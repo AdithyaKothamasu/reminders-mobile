@@ -1,6 +1,6 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -16,15 +16,14 @@ import {
     UIManager,
     View,
 } from 'react-native';
-import { Colors } from '../constants/Colors';
 import { LocalSubtask } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
 import { getRecurrenceLabel } from '../utils/recurrence-utils';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
-import { SubtaskList } from './SubtaskList';
 import { useSubscriptionContext } from './SubscriptionProvider';
+import { SubtaskList } from './SubtaskList';
 import { TagSelector } from './TagSelector';
 import { BottomSheet } from './ui/BottomSheet';
 
@@ -41,16 +40,13 @@ interface AddReminderSheetProps {
 }
 
 const priorityOptions: { value: PriorityLevel; label: string; color: string }[] = [
-    { value: 'low', label: 'Low', color: '#8E8E93' },
-    { value: 'medium', label: 'Medium', color: '#007AFF' },
-    { value: 'high', label: 'High', color: '#FF9500' },
-    { value: 'urgent', label: 'Urgent', color: '#FF3B30' },
+    { value: 'low', label: 'Low', color: '#6b7280' },
+    { value: 'medium', label: 'Medium', color: '#3b82f6' },
+    { value: 'high', label: 'High', color: '#f59e0b' },
+    { value: 'urgent', label: 'Urgent', color: '#dc2626' },
 ];
 
 export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetProps) {
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
     const router = useRouter();
     const { isPremium } = useSubscriptionContext();
 
@@ -58,26 +54,19 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     const [notes, setNotes] = useState('');
     const [priority, setPriority] = useState<PriorityLevel>('low');
 
-    // Toggle states for enabling date/time
     const [dateEnabled, setDateEnabled] = useState(false);
     const [timeEnabled, setTimeEnabled] = useState(false);
 
-    // Actual date/time values
     const [dueDate, setDueDate] = useState<Date | null>(null);
     const [dueTime, setDueTime] = useState<Date | null>(null);
 
-    // Recurrence state
     const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
     const [recurrence, setRecurrence] = useState<RecurrenceConfig | null>(null);
     const [showRecurrenceSheet, setShowRecurrenceSheet] = useState(false);
 
-    // Tags state
     const [selectedTagIds, setSelectedTagIds] = useState<Id<'tags'>[]>([]);
-
-    // Subtasks state
     const [subtasks, setSubtasks] = useState<LocalSubtask[]>([]);
 
-    // Accordion state (picker visibility)
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
 
@@ -87,12 +76,10 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setDateEnabled(value);
 
         if (value) {
-            // Set default to today when enabled and open picker
             setDueDate(new Date());
             setShowDatePicker(true);
             setShowTimePicker(false);
         } else {
-            // Clear date when disabled
             setDueDate(null);
             setShowDatePicker(false);
         }
@@ -104,16 +91,13 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setTimeEnabled(value);
 
         if (value) {
-            // Set default to current time when enabled and open picker
             setDueTime(new Date());
             setShowTimePicker(true);
             setShowDatePicker(false);
-            // If time is enabled but date isn't, implicitly use today
             if (!dateEnabled) {
                 setDueDate(new Date());
             }
         } else {
-            // Clear time when disabled
             setDueTime(null);
             setShowTimePicker(false);
         }
@@ -125,7 +109,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         Keyboard.dismiss();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowDatePicker(!showDatePicker);
-        setShowTimePicker(false); // Close other picker
+        setShowTimePicker(false);
     };
 
     const toggleTimePicker = () => {
@@ -134,16 +118,16 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         Keyboard.dismiss();
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowTimePicker(!showTimePicker);
-        setShowDatePicker(false); // Close other picker
+        setShowDatePicker(false);
     };
 
-    const handleDateChange = (event: any, selectedDate?: Date) => {
+    const handleDateChange = (_event: any, selectedDate?: Date) => {
         if (selectedDate) {
             setDueDate(selectedDate);
         }
     };
 
-    const handleTimeChange = (event: any, selectedDate?: Date) => {
+    const handleTimeChange = (_event: any, selectedDate?: Date) => {
         if (selectedDate) {
             setDueTime(selectedDate);
         }
@@ -155,10 +139,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setRecurrenceEnabled(value);
 
         if (value) {
-            // Open recurrence settings sheet
             setShowRecurrenceSheet(true);
         } else {
-            // Clear recurrence when disabled
             setRecurrence(null);
         }
     };
@@ -171,7 +153,6 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     const handleRecurrenceClose = () => {
         setShowRecurrenceSheet(false);
-        // If no recurrence was saved, disable the toggle
         if (!recurrence) {
             setRecurrenceEnabled(false);
         }
@@ -184,14 +165,12 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
         let combinedDueAt: number | undefined;
 
-        // Only set dueAt if time is enabled (which implies date)
         if (timeEnabled && dueTime) {
-            const dateToUse = dueDate || new Date(); // Use today if no explicit date
+            const dateToUse = dueDate || new Date();
             const combined = new Date(dateToUse);
             combined.setHours(dueTime.getHours(), dueTime.getMinutes(), 0, 0);
             combinedDueAt = combined.getTime();
         } else if (dateEnabled && dueDate) {
-            // Date only (no time): set to 9 AM
             const combined = new Date(dueDate);
             combined.setHours(9, 0, 0, 0);
             combinedDueAt = combined.getTime();
@@ -252,15 +231,20 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     return (
         <BottomSheet visible={visible} onClose={handleClose}>
+            {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={handleClose}>
-                    <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
+                <TouchableOpacity onPress={handleClose} style={styles.headerButton}>
+                    <Text style={styles.cancelButton}>Cancel</Text>
                 </TouchableOpacity>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>New Reminder</Text>
-                <TouchableOpacity onPress={handleSave} disabled={!title.trim()}>
+                <Text style={styles.headerTitle}>New Reminder</Text>
+                <TouchableOpacity
+                    onPress={handleSave}
+                    disabled={!title.trim()}
+                    style={styles.headerButton}
+                >
                     <Text style={[
                         styles.saveButton,
-                        { color: title.trim() ? colors.tint : colors.textSecondary }
+                        !title.trim() && styles.saveButtonDisabled
                     ]}>
                         Add
                     </Text>
@@ -268,50 +252,53 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
             </View>
 
             <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
-                <View style={[styles.inputGroup, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                    <TextInput
-                        style={[styles.titleInput, { color: colors.text }]}
-                        placeholder="Title"
-                        placeholderTextColor={colors.textSecondary}
-                        value={title}
-                        onChangeText={setTitle}
-                        autoFocus
-                    />
-                    <View style={[styles.separator, { backgroundColor: isDark ? '#38383A' : '#E5E5EA' }]} />
-                    <TextInput
-                        style={[styles.notesInput, { color: colors.text }]}
-                        placeholder="Notes"
-                        placeholderTextColor={colors.textSecondary}
-                        value={notes}
-                        onChangeText={setNotes}
-                        multiline
-                        numberOfLines={3}
-                    />
+                {/* Title & Notes Card */}
+                <View style={styles.inputCard}>
+                    {Platform.OS === 'ios' && (
+                        <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                    )}
+                    <View style={styles.inputCardContent}>
+                        <TextInput
+                            style={styles.titleInput}
+                            placeholder="Title"
+                            placeholderTextColor="#9ca3af"
+                            value={title}
+                            onChangeText={setTitle}
+                            autoFocus
+                        />
+                        <View style={styles.separator} />
+                        <TextInput
+                            style={styles.notesInput}
+                            placeholder="Notes"
+                            placeholderTextColor="#9ca3af"
+                            value={notes}
+                            onChangeText={setNotes}
+                            multiline
+                            numberOfLines={3}
+                        />
+                    </View>
                 </View>
 
+                {/* Priority Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Priority</Text>
+                    <Text style={styles.sectionLabel}>Priority</Text>
                     <View style={styles.priorityContainer}>
                         {priorityOptions.map((option) => (
                             <TouchableOpacity
                                 key={option.value}
                                 style={[
                                     styles.priorityButton,
-                                    {
-                                        backgroundColor: priority === option.value
-                                            ? option.color
-                                            : isDark ? '#1C1C1E' : '#FFFFFF',
-                                        borderColor: priority === option.value ? option.color : 'transparent',
-                                    }
+                                    priority === option.value && { backgroundColor: option.color },
                                 ]}
                                 onPress={() => {
                                     haptics.light();
                                     setPriority(option.value);
                                 }}
+                                activeOpacity={0.7}
                             >
                                 <Text style={[
                                     styles.priorityButtonText,
-                                    { color: priority === option.value ? '#FFFFFF' : colors.text }
+                                    { color: priority === option.value ? '#FFFFFF' : '#111827' }
                                 ]}>
                                     {option.label}
                                 </Text>
@@ -320,160 +307,184 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     </View>
                 </View>
 
+                {/* Date & Time Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Due Date & Time</Text>
+                    <Text style={styles.sectionLabel}>Due Date & Time</Text>
                     <View style={styles.dateTimeColumn}>
-
                         {/* Date Accordion */}
-                        <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                            <View style={styles.accordionHeader}>
-                                <TouchableOpacity
-                                    style={styles.accordionTouchable}
-                                    onPress={toggleDatePicker}
-                                    activeOpacity={dateEnabled ? 0.7 : 1}
-                                    disabled={!dateEnabled}
-                                >
-                                    <View style={styles.accordionLabelRow}>
-                                        <View style={[styles.iconContainer, { backgroundColor: colors.tint }]}>
-                                            <Ionicons name="calendar" size={18} color="#FFFFFF" />
+                        <View style={styles.accordionCard}>
+                            {Platform.OS === 'ios' && (
+                                <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                            )}
+                            <View style={styles.accordionContent}>
+                                <View style={styles.accordionHeader}>
+                                    <TouchableOpacity
+                                        style={styles.accordionTouchable}
+                                        onPress={toggleDatePicker}
+                                        activeOpacity={dateEnabled ? 0.7 : 1}
+                                        disabled={!dateEnabled}
+                                    >
+                                        <View style={styles.accordionLabelRow}>
+                                            <View style={[styles.iconContainer, { backgroundColor: '#3b82f6' }]}>
+                                                <Ionicons name="calendar" size={16} color="#FFFFFF" />
+                                            </View>
+                                            <Text style={styles.accordionLabel}>Date</Text>
                                         </View>
-                                        <Text style={[styles.accordionLabel, { color: colors.text }]}>Date</Text>
-                                    </View>
-                                    <Text style={[
-                                        styles.accordionValue,
-                                        { color: dateEnabled && dueDate ? colors.tint : colors.textSecondary }
-                                    ]}>
-                                        {dateEnabled && dueDate ? formatDate(dueDate) : 'Off'}
-                                    </Text>
-                                </TouchableOpacity>
-                                <Switch
-                                    value={dateEnabled}
-                                    onValueChange={handleDateToggle}
-                                    trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
-                                    thumbColor="#FFFFFF"
-                                />
-                            </View>
-
-                            {showDatePicker && dateEnabled && (
-                                <View style={[styles.pickerContainer, { borderTopColor: isDark ? '#38383A' : '#E5E5EA' }]}>
-                                    <DateTimePicker
-                                        value={dueDate || new Date()}
-                                        mode="date"
-                                        display="spinner"
-                                        onChange={handleDateChange}
-                                        minimumDate={new Date()}
-                                        textColor={colors.text}
-                                        style={styles.picker}
+                                        <Text style={[
+                                            styles.accordionValue,
+                                            dateEnabled && dueDate && styles.accordionValueActive
+                                        ]}>
+                                            {dateEnabled && dueDate ? formatDate(dueDate) : 'Off'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                    <Switch
+                                        value={dateEnabled}
+                                        onValueChange={handleDateToggle}
+                                        trackColor={{ false: '#e5e7eb', true: '#18181b' }}
+                                        thumbColor="#FFFFFF"
                                     />
                                 </View>
-                            )}
+
+                                {showDatePicker && dateEnabled && (
+                                    <View style={styles.pickerContainer}>
+                                        <DateTimePicker
+                                            value={dueDate || new Date()}
+                                            mode="date"
+                                            display="spinner"
+                                            onChange={handleDateChange}
+                                            minimumDate={new Date()}
+                                            textColor="#111827"
+                                            style={styles.picker}
+                                        />
+                                    </View>
+                                )}
+                            </View>
                         </View>
 
                         {/* Time Accordion */}
-                        <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                            <View style={styles.accordionHeader}>
-                                <TouchableOpacity
-                                    style={styles.accordionTouchable}
-                                    onPress={toggleTimePicker}
-                                    activeOpacity={timeEnabled ? 0.7 : 1}
-                                    disabled={!timeEnabled}
-                                >
-                                    <View style={styles.accordionLabelRow}>
-                                        <View style={[styles.iconContainer, { backgroundColor: '#007AFF' }]}>
-                                            <Ionicons name="time" size={18} color="#FFFFFF" />
+                        <View style={styles.accordionCard}>
+                            {Platform.OS === 'ios' && (
+                                <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                            )}
+                            <View style={styles.accordionContent}>
+                                <View style={styles.accordionHeader}>
+                                    <TouchableOpacity
+                                        style={styles.accordionTouchable}
+                                        onPress={toggleTimePicker}
+                                        activeOpacity={timeEnabled ? 0.7 : 1}
+                                        disabled={!timeEnabled}
+                                    >
+                                        <View style={styles.accordionLabelRow}>
+                                            <View style={[styles.iconContainer, { backgroundColor: '#8b5cf6' }]}>
+                                                <Ionicons name="time" size={16} color="#FFFFFF" />
+                                            </View>
+                                            <Text style={styles.accordionLabel}>Time</Text>
                                         </View>
-                                        <Text style={[styles.accordionLabel, { color: colors.text }]}>Time</Text>
-                                    </View>
-                                    <Text style={[
-                                        styles.accordionValue,
-                                        { color: timeEnabled && dueTime ? colors.tint : colors.textSecondary }
-                                    ]}>
-                                        {timeEnabled && dueTime ? formatTime(dueTime) : 'Off'}
-                                    </Text>
-                                </TouchableOpacity>
-                                <Switch
-                                    value={timeEnabled}
-                                    onValueChange={handleTimeToggle}
-                                    trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
-                                    thumbColor="#FFFFFF"
-                                />
-                            </View>
-
-                            {showTimePicker && timeEnabled && (
-                                <View style={[styles.pickerContainer, { borderTopColor: isDark ? '#38383A' : '#E5E5EA' }]}>
-                                    <DateTimePicker
-                                        value={dueTime || new Date()}
-                                        mode="time"
-                                        display="spinner"
-                                        onChange={handleTimeChange}
-                                        textColor={colors.text}
-                                        style={styles.picker}
+                                        <Text style={[
+                                            styles.accordionValue,
+                                            timeEnabled && dueTime && styles.accordionValueActive
+                                        ]}>
+                                            {timeEnabled && dueTime ? formatTime(dueTime) : 'Off'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                    <Switch
+                                        value={timeEnabled}
+                                        onValueChange={handleTimeToggle}
+                                        trackColor={{ false: '#e5e7eb', true: '#18181b' }}
+                                        thumbColor="#FFFFFF"
                                     />
                                 </View>
-                            )}
-                        </View>
 
+                                {showTimePicker && timeEnabled && (
+                                    <View style={styles.pickerContainer}>
+                                        <DateTimePicker
+                                            value={dueTime || new Date()}
+                                            mode="time"
+                                            display="spinner"
+                                            onChange={handleTimeChange}
+                                            textColor="#111827"
+                                            style={styles.picker}
+                                        />
+                                    </View>
+                                )}
+                            </View>
+                        </View>
                     </View>
                 </View>
 
                 {/* Recurrence Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Repeat</Text>
-                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
-                        <View style={styles.accordionHeader}>
-                            <TouchableOpacity
-                                style={styles.accordionTouchable}
-                                onPress={() => {
-                                    if (recurrenceEnabled) {
-                                        setShowRecurrenceSheet(true);
-                                    }
-                                }}
-                                activeOpacity={recurrenceEnabled ? 0.7 : 1}
-                                disabled={!recurrenceEnabled}
-                            >
-                                <View style={styles.accordionLabelRow}>
-                                    <View style={[styles.iconContainer, { backgroundColor: '#FF9500' }]}>
-                                        <Ionicons name="repeat" size={18} color="#FFFFFF" />
+                    <Text style={styles.sectionLabel}>Repeat</Text>
+                    <View style={styles.accordionCard}>
+                        {Platform.OS === 'ios' && (
+                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        )}
+                        <View style={styles.accordionContent}>
+                            <View style={styles.accordionHeader}>
+                                <TouchableOpacity
+                                    style={styles.accordionTouchable}
+                                    onPress={() => {
+                                        if (recurrenceEnabled) {
+                                            setShowRecurrenceSheet(true);
+                                        }
+                                    }}
+                                    activeOpacity={recurrenceEnabled ? 0.7 : 1}
+                                    disabled={!recurrenceEnabled}
+                                >
+                                    <View style={styles.accordionLabelRow}>
+                                        <View style={[styles.iconContainer, { backgroundColor: '#f59e0b' }]}>
+                                            <Ionicons name="repeat" size={16} color="#FFFFFF" />
+                                        </View>
+                                        <Text style={styles.accordionLabel}>Repeat</Text>
                                     </View>
-                                    <Text style={[styles.accordionLabel, { color: colors.text }]}>Repeat</Text>
-                                </View>
-                                <Text style={[
-                                    styles.accordionValue,
-                                    { color: recurrenceEnabled && recurrence ? colors.tint : colors.textSecondary }
-                                ]}>
-                                    {recurrenceEnabled && recurrence ? getRecurrenceLabel(recurrence) : 'Off'}
-                                </Text>
-                            </TouchableOpacity>
-                            <Switch
-                                value={recurrenceEnabled}
-                                onValueChange={handleRecurrenceToggle}
-                                trackColor={{ false: isDark ? '#39393D' : '#E5E5EA', true: colors.tint }}
-                                thumbColor="#FFFFFF"
-                            />
+                                    <Text style={[
+                                        styles.accordionValue,
+                                        recurrenceEnabled && recurrence && styles.accordionValueActive
+                                    ]}>
+                                        {recurrenceEnabled && recurrence ? getRecurrenceLabel(recurrence) : 'Off'}
+                                    </Text>
+                                </TouchableOpacity>
+                                <Switch
+                                    value={recurrenceEnabled}
+                                    onValueChange={handleRecurrenceToggle}
+                                    trackColor={{ false: '#e5e7eb', true: '#18181b' }}
+                                    thumbColor="#FFFFFF"
+                                />
+                            </View>
                         </View>
                     </View>
                 </View>
 
                 {/* Tags Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Tags</Text>
-                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF', padding: 12 }]}>
-                        <TagSelector
-                            selectedTagIds={selectedTagIds}
-                            onTagsChange={setSelectedTagIds}
-                        />
+                    <Text style={styles.sectionLabel}>Tags</Text>
+                    <View style={styles.accordionCard}>
+                        {Platform.OS === 'ios' && (
+                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        )}
+                        <View style={[styles.accordionContent, { padding: 12 }]}>
+                            <TagSelector
+                                selectedTagIds={selectedTagIds}
+                                onTagsChange={setSelectedTagIds}
+                            />
+                        </View>
                     </View>
                 </View>
 
                 {/* Subtasks Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Subtasks</Text>
-                    <View style={[styles.accordionItem, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF', padding: 12 }]}>
-                        <SubtaskList
-                            mode="local"
-                            subtasks={subtasks}
-                            onSubtasksChange={setSubtasks}
-                        />
+                    <Text style={styles.sectionLabel}>Subtasks</Text>
+                    <View style={styles.accordionCard}>
+                        {Platform.OS === 'ios' && (
+                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        )}
+                        <View style={[styles.accordionContent, { padding: 12 }]}>
+                            <SubtaskList
+                                mode="local"
+                                subtasks={subtasks}
+                                onSubtasksChange={setSubtasks}
+                            />
+                        </View>
                     </View>
                 </View>
             </ScrollView>
@@ -500,86 +511,149 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingBottom: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.1)',
+        paddingHorizontal: 20,
+        paddingBottom: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#e5e7eb',
     },
     headerTitle: {
         fontSize: 17,
-        fontWeight: '600',
+        fontWeight: '700',
+        color: '#111827',
+    },
+    headerButton: {
+        minWidth: 60,
     },
     cancelButton: {
         fontSize: 17,
+        color: '#6b7280',
+        fontWeight: '500',
     },
     saveButton: {
         fontSize: 17,
-        fontWeight: '600',
+        fontWeight: '700',
+        color: '#18181b',
+        textAlign: 'right',
+    },
+    saveButtonDisabled: {
+        color: '#9ca3af',
     },
     form: {
         flex: 1,
         padding: 16,
     },
-    inputGroup: {
-        borderRadius: 12,
-        overflow: 'hidden',
+    // Input Card
+    inputCard: {
+        borderRadius: 16,
         marginBottom: 24,
+        overflow: 'hidden',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.4)',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.04,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    inputCardContent: {
+        padding: 0,
     },
     titleInput: {
         fontSize: 17,
+        fontWeight: '600',
         padding: 16,
+        color: '#111827',
     },
     separator: {
-        height: StyleSheet.hairlineWidth,
+        height: 1,
+        backgroundColor: '#e5e7eb',
         marginLeft: 16,
     },
     notesInput: {
-        fontSize: 17,
+        fontSize: 16,
         padding: 16,
         minHeight: 80,
         textAlignVertical: 'top',
+        color: '#111827',
     },
+    // Sections
     section: {
         marginBottom: 24,
     },
     sectionLabel: {
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '700',
         textTransform: 'uppercase',
         letterSpacing: 0.5,
         marginBottom: 10,
         marginLeft: 4,
+        color: '#6b7280',
     },
+    // Priority
     priorityContainer: {
         flexDirection: 'row',
         gap: 8,
     },
     priorityButton: {
         flex: 1,
-        paddingVertical: 10,
+        paddingVertical: 12,
         paddingHorizontal: 12,
-        borderRadius: 10,
+        borderRadius: 12,
         alignItems: 'center',
-        borderWidth: 1,
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.04,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
     },
     priorityButtonText: {
         fontSize: 14,
-        fontWeight: '600',
+        fontWeight: '700',
     },
+    // Date Time
     dateTimeColumn: {
         gap: 12,
     },
-    accordionItem: {
-        borderRadius: 12,
+    accordionCard: {
+        borderRadius: 16,
         overflow: 'hidden',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.4)',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.04,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
     },
+    accordionContent: {},
     accordionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingVertical: 8,
+        paddingVertical: 10,
         paddingHorizontal: 16,
-        minHeight: 52,
+        minHeight: 56,
     },
     accordionTouchable: {
         flex: 1,
@@ -594,23 +668,30 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     iconContainer: {
-        width: 30,
-        height: 30,
-        borderRadius: 6,
+        width: 32,
+        height: 32,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     accordionLabel: {
         fontSize: 17,
+        fontWeight: '600',
+        color: '#111827',
     },
     accordionValue: {
-        fontSize: 17,
+        fontSize: 15,
+        color: '#9ca3af',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    accordionValueActive: {
+        color: '#18181b',
     },
     pickerContainer: {
-        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopWidth: 1,
+        borderTopColor: '#e5e7eb',
     },
     picker: {
         height: 200,
     },
 });
-

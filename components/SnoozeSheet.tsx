@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import {
     Dimensions,
     Modal,
+    Platform,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -12,7 +13,6 @@ import Animated, {
     SlideInDown,
     SlideOutDown
 } from 'react-native-reanimated';
-import { Colors } from '../constants/Colors';
 import {
     calculateSnoozeMinutes,
     getSnoozeSettings,
@@ -38,7 +38,6 @@ export function SnoozeSheet({
 }: SnoozeSheetProps) {
     const [options, setOptions] = useState<StoredSnoozeOption[]>([]);
 
-    // Load snooze options when sheet opens
     useEffect(() => {
         if (visible) {
             loadOptions();
@@ -47,14 +46,11 @@ export function SnoozeSheet({
 
     const loadOptions = async () => {
         const settings = await getSnoozeSettings();
-        // Include all options, plus a Custom option at the end
         setOptions(settings.options);
     };
 
     const handleSelect = (option: StoredSnoozeOption) => {
         haptics.light();
-
-        // Calculate actual minutes for special types
         const actualMinutes = calculateSnoozeMinutes(option.minutes);
         onSelect(actualMinutes);
         onClose();
@@ -98,41 +94,51 @@ export function SnoozeSheet({
                                     index < options.length && styles.optionBorder,
                                 ]}
                                 onPress={() => handleSelect(option)}
+                                activeOpacity={0.7}
                             >
-                                <Ionicons
-                                    name={option.icon as SnoozeIconName}
-                                    size={24}
-                                    color={Colors.light.tint}
-                                />
+                                <View style={styles.optionIconContainer}>
+                                    <Ionicons
+                                        name={option.icon as SnoozeIconName}
+                                        size={20}
+                                        color="#18181b"
+                                    />
+                                </View>
                                 <Text style={styles.optionText}>{option.label}</Text>
                                 <Ionicons
                                     name="chevron-forward"
-                                    size={20}
-                                    color={Colors.light.textSecondary}
+                                    size={18}
+                                    color="#9ca3af"
                                 />
                             </TouchableOpacity>
                         ))}
 
-                        {/* Custom option always at the end */}
+                        {/* Custom option */}
                         <TouchableOpacity
                             style={styles.option}
                             onPress={handleCustom}
+                            activeOpacity={0.7}
                         >
-                            <Ionicons
-                                name="create-outline"
-                                size={24}
-                                color={Colors.light.tint}
-                            />
+                            <View style={[styles.optionIconContainer, styles.customIcon]}>
+                                <Ionicons
+                                    name="create-outline"
+                                    size={20}
+                                    color="#6b7280"
+                                />
+                            </View>
                             <Text style={styles.optionText}>Custom</Text>
                             <Ionicons
                                 name="chevron-forward"
-                                size={20}
-                                color={Colors.light.textSecondary}
+                                size={18}
+                                color="#9ca3af"
                             />
                         </TouchableOpacity>
                     </View>
 
-                    <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+                    <TouchableOpacity
+                        style={styles.cancelButton}
+                        onPress={onClose}
+                        activeOpacity={0.7}
+                    >
                         <Text style={styles.cancelText}>Cancel</Text>
                     </TouchableOpacity>
                 </Animated.View>
@@ -144,31 +150,43 @@ export function SnoozeSheet({
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: Colors.light.overlay,
+        backgroundColor: 'rgba(0, 0, 0, 0.3)',
         justifyContent: 'flex-end',
     },
     sheet: {
-        backgroundColor: Colors.light.cardBackground,
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingBottom: 34, // Safe area for home indicator
+        backgroundColor: '#f2f2f2',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingBottom: 34,
         maxHeight: height * 0.7,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: -8 },
+                shadowOpacity: 0.1,
+                shadowRadius: 24,
+            },
+            android: {
+                elevation: 16,
+            },
+        }),
     },
     handle: {
-        width: 36,
-        height: 4,
-        backgroundColor: Colors.light.border,
-        borderRadius: 2,
+        width: 40,
+        height: 5,
+        backgroundColor: '#d1d5db',
+        borderRadius: 3,
         alignSelf: 'center',
-        marginTop: 8,
-        marginBottom: 16,
+        marginTop: 12,
+        marginBottom: 20,
     },
     title: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: Colors.light.text,
+        fontSize: 22,
+        fontWeight: '800',
+        color: '#111827',
         textAlign: 'center',
-        marginBottom: 20,
+        marginBottom: 24,
+        letterSpacing: -0.5,
     },
     options: {
         paddingHorizontal: 20,
@@ -176,26 +194,44 @@ const styles = StyleSheet.create({
     option: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 16,
+        paddingVertical: 14,
     },
     optionBorder: {
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: Colors.light.separator,
+        borderBottomWidth: 1,
+        borderBottomColor: '#e5e7eb',
+    },
+    optionIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 14,
+    },
+    customIcon: {
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: '#e5e7eb',
+        borderStyle: 'dashed',
     },
     optionText: {
         flex: 1,
         fontSize: 17,
-        color: Colors.light.text,
-        marginLeft: 12,
+        color: '#111827',
+        fontWeight: '600',
     },
     cancelButton: {
-        marginTop: 12,
+        marginTop: 16,
+        marginHorizontal: 20,
         paddingVertical: 16,
         alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        borderRadius: 14,
     },
     cancelText: {
         fontSize: 17,
-        color: Colors.light.tint,
+        color: '#6b7280',
         fontWeight: '600',
     },
 });
