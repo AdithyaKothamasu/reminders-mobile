@@ -39,7 +39,7 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to sign-in if not authenticated and not already on auth screen
-      router.replace('/auth/signin');
+      router.replace('/auth/welcome');
     } else if (isAuthenticated && inAuthGroup) {
       // Redirect to home if authenticated but on auth screen
       router.replace('/');
@@ -90,6 +90,7 @@ function InitialLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/welcome" options={{ headerShown: false }} />
       <Stack.Screen name="auth/signin" options={{ headerShown: false }} />
       <Stack.Screen
         name="list/[id]"
