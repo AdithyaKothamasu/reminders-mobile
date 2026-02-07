@@ -49,7 +49,7 @@ export const BottomSheet = ({
   const reducedMotion = useReducedMotion();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const sheetHeight = height || SCREEN_HEIGHT * 0.95;
+  const sheetHeight = height || SCREEN_HEIGHT * 0.93;
   const sheetBg = backgroundColor || colors.background;
   const handleBg = backgroundColor ? '#48484A' : colors.border;
 

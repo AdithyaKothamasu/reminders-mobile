@@ -271,21 +271,28 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
             combinedDueAt = combined.getTime();
         }
 
+        const reminderId = reminder?._id;
+        const tagIds = [...selectedTagIds];
+
         onSave({
             title: title.trim(),
             notes: notes.trim() || undefined,
             dueAt: combinedDueAt,
             priority,
             recurrence: recurrenceEnabled ? recurrence ?? undefined : undefined,
-            tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
+            tagIds: tagIds.length > 0 ? tagIds : undefined,
         });
 
-        // Sync tags for this reminder
-        if (reminder?._id) {
-            setTagsForReminder(reminder._id as Id<'reminders'>, selectedTagIds);
-        }
-
         onClose();
+
+        // Sync tags after a short delay so the reminder update mutation
+        // (which includes async notification work) lands first and isn't
+        // beaten by the tag mutation in the backend's LWW check.
+        if (reminderId) {
+            setTimeout(() => {
+                setTagsForReminder(reminderId as Id<'reminders'>, tagIds);
+            }, 500);
+        }
     };
 
     const handleDelete = () => {

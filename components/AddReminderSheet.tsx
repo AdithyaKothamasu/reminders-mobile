@@ -96,7 +96,6 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     // Debug: track scroll events
     const handleScroll = (event: any) => {
         const y = event.nativeEvent.contentOffset.y;
-        console.log('[AddReminderSheet] onScroll y=', y);
     };
 
     const [title, setTitle] = useState('');

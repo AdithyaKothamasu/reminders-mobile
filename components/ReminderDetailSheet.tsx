@@ -46,7 +46,7 @@ const priorityLabels: Record<PriorityLevel, { label: string; color: string }> = 
 };
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const SHEET_HEIGHT = SCREEN_HEIGHT * 0.7;
+const SHEET_HEIGHT = SCREEN_HEIGHT * 0.8;
 
 export function ReminderDetailSheet({
     visible,
@@ -151,6 +151,15 @@ export function ReminderDetailSheet({
                             ]}>
                                 {reminder.title}
                             </Text>
+                            {priorityInfo && reminder.priority !== 'low' && (
+                                reminder.priority === 'urgent' ? (
+                                    <Ionicons name="warning" size={20} color={priorityInfo.color} style={styles.priorityIndicator} />
+                                ) : (
+                                    <Text style={[styles.priorityExclamation, { color: priorityInfo.color }]}>
+                                        {reminder.priority === 'medium' ? '!' : '!!'}
+                                    </Text>
+                                )
+                            )}
                         </View>
 
                         {reminder.notes && (
@@ -177,26 +186,6 @@ export function ReminderDetailSheet({
                                 <Text style={styles.infoValue}>
                                     {formatDate(reminder.dueAt)}
                                 </Text>
-                            </View>
-                        </View>
-                    </View>
-                )}
-
-                {/* Priority Card */}
-                {priorityInfo && reminder.priority !== 'low' && (
-                    <View style={styles.card}>
-                        {Platform.OS === 'ios' && (
-                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
-                        )}
-                        <View style={styles.cardContent}>
-                            <View style={styles.infoRow}>
-                                <View style={[styles.infoIcon, { backgroundColor: priorityInfo.color }]}>
-                                    <Ionicons name="flag" size={16} color="#FFFFFF" />
-                                </View>
-                                <Text style={styles.infoLabel}>Priority</Text>
-                                <View style={[styles.priorityBadge, { backgroundColor: priorityInfo.color }]}>
-                                    <Text style={styles.priorityBadgeText}>{priorityInfo.label}</Text>
-                                </View>
                             </View>
                         </View>
                     </View>
@@ -369,18 +358,15 @@ const styles = StyleSheet.create({
         color: '#6b7280',
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
-    priorityBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 8,
-        marginLeft: 'auto',
+    priorityIndicator: {
+        marginLeft: 8,
+        marginTop: 3,
     },
-    priorityBadgeText: {
-        color: '#FFFFFF',
-        fontSize: 13,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+    priorityExclamation: {
+        fontSize: 20,
+        fontWeight: '900',
+        marginLeft: 8,
+        marginTop: 1,
     },
     // Actions
     actions: {

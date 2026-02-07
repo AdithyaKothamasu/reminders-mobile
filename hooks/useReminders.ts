@@ -96,7 +96,6 @@ export function useReminders(listId?: Id<'lists'>) {
         async (input: UpdateReminderInput & { clientId?: string; title?: string }) => {
             // Destructure to exclude isRecurring which backend doesn't accept
             const { id, isRecurring, ...updates } = input;
-            const syncMetadata = updateSyncMetadata(id);
 
             // Find the existing reminder to get clientId
             const existingReminder = reminders?.find((r: any) => r._id === id);
@@ -125,6 +124,11 @@ export function useReminders(listId?: Id<'lists'>) {
                     );
                 }
             }
+
+            // Generate sync metadata (updatedAt timestamp) right before the
+            // mutation so it is always fresher than any preceding async work
+            // and beats the backend's Last-Write-Wins check.
+            const syncMetadata = updateSyncMetadata(id);
 
             return await updateMutation({
                 id,
