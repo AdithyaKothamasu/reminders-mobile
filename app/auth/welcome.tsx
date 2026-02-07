@@ -61,6 +61,13 @@ export default function WelcomeScreen() {
     const iconRotate = useSharedValue(0);
     const pulseScale = useSharedValue(1);
 
+    // Micro-interaction animation values
+    const arrowTranslateX = useSharedValue(0);
+    const rippleScale = useSharedValue(0);
+    const rippleOpacity = useSharedValue(0);
+    const screenOpacity = useSharedValue(1);
+    const buttonSuccess = useSharedValue(0);
+
     // Floating animation for the icon
     useEffect(() => {
         // Gentle floating
@@ -127,21 +134,86 @@ export default function WelcomeScreen() {
         opacity: interpolate(buttonGlow.value, [0, 1], [0, 0.6]),
     }));
 
+    // Micro-interaction animated styles
+    const arrowStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: arrowTranslateX.value }],
+    }));
+
+    const rippleStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: rippleScale.value }],
+        opacity: rippleOpacity.value,
+    }));
+
+    const screenFadeStyle = useAnimatedStyle(() => ({
+        opacity: screenOpacity.value,
+    }));
+
+    const buttonSuccessStyle = useAnimatedStyle(() => ({
+        backgroundColor: interpolate(
+            buttonSuccess.value,
+            [0, 1],
+            [0, 0.15]
+        ) === 0 ? 'transparent' : `rgba(52, 199, 89, ${interpolate(buttonSuccess.value, [0, 1], [0, 0.15])})`,
+    }));
+
     const handleGetStarted = () => {
+        // Initial haptic
         haptics.medium();
-        router.replace('/auth/signin');
+
+        // Ripple effect
+        rippleScale.value = 0;
+        rippleOpacity.value = 0.6;
+        rippleScale.value = withTiming(2.5, { duration: 400, easing: Easing.out(Easing.ease) });
+        rippleOpacity.value = withTiming(0, { duration: 400, easing: Easing.out(Easing.ease) });
+
+        // Arrow slide forward animation
+        arrowTranslateX.value = withSequence(
+            withTiming(6, { duration: 150, easing: Easing.out(Easing.ease) }),
+            withTiming(0, { duration: 150, easing: Easing.inOut(Easing.ease) })
+        );
+
+        // Button success pulse
+        buttonSuccess.value = withSequence(
+            withTiming(1, { duration: 200, easing: Easing.out(Easing.ease) }),
+            withTiming(0, { duration: 200, easing: Easing.inOut(Easing.ease) })
+        );
+
+        // Button bounce
+        buttonScale.value = withSequence(
+            withSpring(0.97, { damping: 15, stiffness: 400 }),
+            withSpring(1.02, { damping: 12, stiffness: 350 }),
+            withSpring(1, { damping: 15, stiffness: 300 })
+        );
+
+        // Success haptic after a beat
+        setTimeout(() => {
+            haptics.success();
+        }, 150);
+
+        // Screen fade and navigate
+        setTimeout(() => {
+            screenOpacity.value = withTiming(0, { duration: 250, easing: Easing.inOut(Easing.ease) });
+        }, 300);
+
+        // Navigate after animation completes
+        setTimeout(() => {
+            router.replace('/auth/signin');
+        }, 550);
     };
 
     const handleButtonPressIn = () => {
         buttonScale.value = withSpring(0.96, { damping: 15, stiffness: 300 });
+        // Slight arrow anticipation
+        arrowTranslateX.value = withTiming(-2, { duration: 100, easing: Easing.out(Easing.ease) });
     };
 
     const handleButtonPressOut = () => {
         buttonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
+        arrowTranslateX.value = withSpring(0, { damping: 15, stiffness: 200 });
     };
 
     return (
-        <View style={styles.container}>
+        <Animated.View style={[styles.container, screenFadeStyle]}>
             {/* Animated Mesh Gradient Background */}
             <AnimatedMeshGradient
                 speed={3}
@@ -246,16 +318,21 @@ export default function WelcomeScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Get Started"
                     >
+                        {/* Ripple Effect */}
+                        <Animated.View style={[styles.ripple, rippleStyle]} />
+
                         <LinearGradient
                             colors={['#FFFFFF', '#F0F0F0']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.ctaButton}
                         >
-                            <Text style={styles.ctaButtonText}>Get Started</Text>
-                            <View style={styles.ctaArrowContainer}>
+                            <Animated.View style={buttonSuccessStyle}>
+                                <Text style={styles.ctaButtonText}>Get Started</Text>
+                            </Animated.View>
+                            <Animated.View style={[styles.ctaArrowContainer, arrowStyle]}>
                                 <Ionicons name="arrow-forward" size={20} color="#000000" />
-                            </View>
+                            </Animated.View>
                         </LinearGradient>
                     </AnimatedTouchable>
 
@@ -269,7 +346,7 @@ export default function WelcomeScreen() {
                     </Animated.Text>
                 </View>
             </View>
-        </View>
+        </Animated.View>
     );
 }
 
@@ -476,6 +553,7 @@ const styles = StyleSheet.create({
     ctaButtonContainer: {
         borderRadius: 18,
         overflow: 'hidden',
+        position: 'relative',
         ...Platform.select({
             ios: {
                 shadowColor: '#FFFFFF',
@@ -487,6 +565,18 @@ const styles = StyleSheet.create({
                 elevation: 12,
             },
         }),
+    },
+    ripple: {
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 100,
+        height: 100,
+        marginLeft: -50,
+        marginTop: -50,
+        borderRadius: 50,
+        backgroundColor: 'rgba(102, 126, 234, 0.4)',
+        zIndex: 10,
     },
     ctaButton: {
         flexDirection: 'row',
