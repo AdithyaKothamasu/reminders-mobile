@@ -211,6 +211,7 @@ export function ReminderDetailSheet({
                         <SubtaskList
                             mode="remote"
                             reminderId={reminder._id as Id<'reminders'>}
+                            darkMode={false}
                         />
                     </View>
                 </View>

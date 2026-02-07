@@ -1,21 +1,39 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+    Pressable,
     StyleSheet,
     Text,
     TextInput,
     View,
 } from 'react-native';
-import { HapticTouchable } from './ui/HapticTouchable';
 import Animated, {
     interpolate,
     useAnimatedStyle,
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
-import { Colors } from '../constants/Colors';
 import { haptics } from '../utils/haptics';
+
+// Color palettes
+const PALETTE = {
+    dark: {
+        textPrimary: '#F5F0E8',
+        textCompleted: '#636366',
+        checkCompleted: '#30D158',
+        checkBorder: '#636366',
+        separator: '#38383A',
+        deleteIcon: '#48484A',
+    },
+    light: {
+        textPrimary: '#1C1C1E',
+        textCompleted: '#8E8E93',
+        checkCompleted: '#34C759',
+        checkBorder: '#C7C7CC',
+        separator: '#E5E5EA',
+        deleteIcon: '#C7C7CC',
+    },
+};
 
 interface SubtaskItemProps {
     id: string;
@@ -25,20 +43,19 @@ interface SubtaskItemProps {
     onDelete: () => void;
     onUpdate?: (title: string) => void;
     isEditable?: boolean;
+    darkMode?: boolean;
 }
 
 export function SubtaskItem({
-    id,
     title,
     isCompleted,
     onToggle,
     onDelete,
     onUpdate,
     isEditable = true,
+    darkMode = true,
 }: SubtaskItemProps) {
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const C = darkMode ? PALETTE.dark : PALETTE.light;
 
     const [isEditing, setIsEditing] = useState(false);
     const [editedTitle, setEditedTitle] = useState(title);
@@ -57,23 +74,21 @@ export function SubtaskItem({
         setEditedTitle(title);
     }, [title]);
 
-    const animatedCheckboxStyle = useAnimatedStyle(() => {
-        const backgroundColor = interpolate(
-            progress.value,
-            [0, 1],
-            [0, 1]
-        );
+    const checkColor = C.checkCompleted;
+    const borderColor = C.checkBorder;
 
+    const animatedCheckboxStyle = useAnimatedStyle(() => {
+        const filled = interpolate(progress.value, [0, 1], [0, 1]);
         return {
-            backgroundColor: backgroundColor === 1 ? colors.tint : 'transparent',
-            borderColor: isCompleted ? colors.tint : colors.textSecondary,
+            backgroundColor: filled === 1 ? checkColor : 'transparent',
+            borderColor: isCompleted ? checkColor : borderColor,
+            borderWidth: isCompleted ? 0 : 1.5,
         };
     });
 
     const animatedCheckStyle = useAnimatedStyle(() => {
-        const scale = interpolate(progress.value, [0, 0.5, 1], [0, 1.2, 1]);
-        const opacity = interpolate(progress.value, [0, 0.5, 1], [0, 1, 1]);
-
+        const scale = interpolate(progress.value, [0, 0.5, 1], [0, 1.15, 1]);
+        const opacity = interpolate(progress.value, [0, 0.4, 1], [0, 1, 1]);
         return {
             transform: [{ scale }],
             opacity,
@@ -108,72 +123,68 @@ export function SubtaskItem({
         setIsEditing(false);
     };
 
-    const handleBlur = () => {
-        handleSubmitEdit();
-    };
-
     return (
-        <View style={[styles.container, { backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7' }]}>
-            <HapticTouchable
-                style={styles.checkbox}
+        <View style={[styles.container, { borderBottomColor: C.separator }]}>
+            {/* Checkbox */}
+            <Pressable
+                style={styles.checkboxHitArea}
                 onPress={handleToggle}
-                activeOpacity={0.7}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: isCompleted }}
                 accessibilityLabel={`Subtask ${title}`}
-                accessibilityHint={isCompleted ? 'Marks subtask as incomplete' : 'Marks subtask as complete'}
             >
-                <Animated.View style={[styles.checkboxInner, animatedCheckboxStyle]}>
+                <Animated.View style={[styles.checkbox, animatedCheckboxStyle]}>
                     <Animated.View style={animatedCheckStyle}>
-                        <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                        <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                     </Animated.View>
                 </Animated.View>
-            </HapticTouchable>
+            </Pressable>
 
+            {/* Title / Edit Input */}
             {isEditing ? (
                 <TextInput
                     ref={inputRef}
-                    style={[styles.input, { color: colors.text }]}
+                    style={[styles.editInput, { color: C.textPrimary }]}
                     value={editedTitle}
                     onChangeText={setEditedTitle}
                     onSubmitEditing={handleSubmitEdit}
-                    onBlur={handleBlur}
+                    onBlur={handleSubmitEdit}
                     returnKeyType="done"
                     autoFocus
+                    selectionColor={C.checkCompleted}
                 />
             ) : (
-                <HapticTouchable
-                    style={styles.titleContainer}
+                <Pressable
+                    style={styles.titleArea}
+                    onPress={handleToggle}
                     onLongPress={handleLongPress}
                     delayLongPress={300}
-                    activeOpacity={0.8}
                     accessibilityRole="button"
-                    accessibilityLabel={`Subtask ${title}`}
-                    accessibilityHint="Long press to edit subtask"
+                    accessibilityHint="Tap to toggle, long press to edit"
                 >
                     <Text
                         style={[
                             styles.title,
-                            { color: colors.text },
-                            isCompleted && styles.titleCompleted,
+                            { color: C.textPrimary },
+                            isCompleted && [styles.titleCompleted, { color: C.textCompleted }],
                         ]}
                         numberOfLines={2}
                     >
                         {title}
                     </Text>
-                </HapticTouchable>
+                </Pressable>
             )}
 
-            <HapticTouchable
-                style={styles.deleteButton}
+            {/* Subtle delete */}
+            <Pressable
+                style={styles.deleteHitArea}
                 onPress={handleDelete}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Delete subtask ${title}`}
-                accessibilityHint="Removes this subtask"
             >
-                <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
-            </HapticTouchable>
+                <Ionicons name="close" size={16} color={C.deleteIcon} />
+            </Pressable>
         </View>
     );
 }
@@ -182,46 +193,46 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        marginBottom: 8,
+        paddingVertical: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    checkboxHitArea: {
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8,
     },
     checkbox: {
-        width: 44,
-        height: 44,
-        marginRight: 6,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    checkboxInner: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        borderWidth: 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    titleContainer: {
+    titleArea: {
         flex: 1,
+        paddingVertical: 2,
     },
     title: {
-        fontSize: 15,
+        fontSize: 16,
+        fontWeight: '400',
     },
     titleCompleted: {
         textDecorationLine: 'line-through',
-        opacity: 0.5,
     },
-    input: {
+    editInput: {
         flex: 1,
-        fontSize: 15,
+        fontSize: 16,
         padding: 0,
+        fontWeight: '400',
     },
-    deleteButton: {
-        width: 44,
-        height: 44,
-        marginLeft: 4,
+    deleteHitArea: {
+        width: 32,
+        height: 32,
         alignItems: 'center',
         justifyContent: 'center',
+        marginLeft: 4,
+        opacity: 0.6,
     },
 });

@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Dimensions, Modal, Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -23,18 +24,19 @@ interface BottomSheetProps {
   height?: number;
   snapPoints?: number[];
   title?: string;
+  backgroundColor?: string;
 }
 
-const OPEN_SPRING = {
-  damping: 18,
-  stiffness: 260,
-  mass: 0.9,
+const OPEN_TIMING = {
+  duration: 340,
+  easing: Easing.out(Easing.cubic),
 };
 
 const SNAP_SPRING = {
   damping: 20,
   stiffness: 280,
   mass: 0.9,
+  overshootClamping: true,
 };
 
 export const BottomSheet = ({
@@ -42,11 +44,14 @@ export const BottomSheet = ({
   onClose,
   children,
   height,
+  backgroundColor,
 }: BottomSheetProps) => {
   const reducedMotion = useReducedMotion();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const sheetHeight = height || SCREEN_HEIGHT * 0.8;
+  const sheetHeight = height || SCREEN_HEIGHT * 0.95;
+  const sheetBg = backgroundColor || colors.background;
+  const handleBg = backgroundColor ? '#48484A' : colors.border;
 
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const opacity = useSharedValue(0);
@@ -64,13 +69,9 @@ export const BottomSheet = ({
       return;
     }
 
-    translateY.value = withSpring(0, OPEN_SPRING);
-    opacity.value = withTiming(1, { duration: 180 });
-    scale.value = withSpring(1, {
-      damping: 17,
-      stiffness: 240,
-      mass: 0.95,
-    });
+    translateY.value = withTiming(0, OPEN_TIMING);
+    opacity.value = withTiming(1, { duration: 200 });
+    scale.value = withTiming(1, OPEN_TIMING);
   }, [opacity, reducedMotion, scale, translateY]);
 
   const animateOut = useCallback(
@@ -183,13 +184,13 @@ export const BottomSheet = ({
               styles.sheet,
               {
                 height: sheetHeight,
-                backgroundColor: colors.background,
+                backgroundColor: sheetBg,
               },
               animatedStyle,
             ]}
           >
             <View style={styles.handleContainer}>
-              <View style={[styles.handle, { backgroundColor: colors.border }]} />
+              <View style={[styles.handle, { backgroundColor: handleBg }]} />
             </View>
             {children}
           </Animated.View>

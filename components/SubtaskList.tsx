@@ -1,24 +1,38 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+    Pressable,
     StyleSheet,
-    Text,
     TextInput,
     View,
 } from 'react-native';
-import { Colors } from '../constants/Colors';
 import { generateLocalSubtaskId, LocalSubtask, Subtask, useSubtasks } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { SubtaskItem } from './SubtaskItem';
-import { HapticTouchable } from './ui/HapticTouchable';
+
+// Color palettes
+const PALETTE = {
+    dark: {
+        textPrimary: '#F5F0E8',
+        textPlaceholder: '#636366',
+        addBorder: '#636366',
+        accent: '#30D158',
+    },
+    light: {
+        textPrimary: '#1C1C1E',
+        textPlaceholder: '#8E8E93',
+        addBorder: '#C7C7CC',
+        accent: '#34C759',
+    },
+};
 
 interface SubtaskListLocalProps {
     mode: 'local';
     subtasks: LocalSubtask[];
     onSubtasksChange: (subtasks: LocalSubtask[]) => void;
     reminderId?: never;
+    darkMode?: boolean;
 }
 
 interface SubtaskListRemoteProps {
@@ -26,14 +40,14 @@ interface SubtaskListRemoteProps {
     reminderId: Id<'reminders'>;
     subtasks?: never;
     onSubtasksChange?: never;
+    darkMode?: boolean;
 }
 
 type SubtaskListProps = SubtaskListLocalProps | SubtaskListRemoteProps;
 
 export function SubtaskList(props: SubtaskListProps) {
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const isDark = props.darkMode ?? true;
+    const C = isDark ? PALETTE.dark : PALETTE.light;
 
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
 
@@ -94,136 +108,77 @@ export function SubtaskList(props: SubtaskListProps) {
         }
     };
 
-    const completedCount = subtasks.filter((s: LocalSubtask | Subtask) => s.isCompleted).length;
-    const totalCount = subtasks.length;
-
     return (
         <View style={styles.container}>
-            {/* Header with count */}
-            <View style={styles.header}>
-                <View style={styles.headerLeft}>
-                    <View style={[styles.iconContainer, { backgroundColor: '#5856D6' }]}>
-                        <Ionicons name="list" size={18} color="#FFFFFF" />
-                    </View>
-                    <Text style={[styles.headerTitle, { color: colors.text }]}>Subtasks</Text>
-                </View>
-                {totalCount > 0 && (
-                    <Text style={[styles.countBadge, { color: colors.textSecondary }]}>
-                        {completedCount}/{totalCount}
-                    </Text>
-                )}
-            </View>
-
             {/* Subtask items */}
-            <View style={styles.listContainer}>
-                {subtasks.map((subtask: LocalSubtask | Subtask) => {
-                    const id = isLocal ? (subtask as LocalSubtask).id : (subtask as Subtask)._id;
-                    return (
-                        <SubtaskItem
-                            key={id}
-                            id={id}
-                            title={subtask.title}
-                            isCompleted={subtask.isCompleted}
-                            onToggle={() => handleToggle(id)}
-                            onDelete={() => handleDelete(id)}
-                            onUpdate={(title) => handleUpdate(id, title)}
-                            isEditable={true}
-                        />
-                    );
-                })}
-
-                {/* Add subtask input */}
-                <View style={[styles.addContainer, { backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7' }]}>
-                    <View style={[styles.addIcon, { borderColor: colors.textSecondary }]}>
-                        <Ionicons name="add" size={14} color={colors.textSecondary} />
-                    </View>
-                    <TextInput
-                        style={[styles.addInput, { color: colors.text }]}
-                        placeholder="Add subtask..."
-                        placeholderTextColor={colors.textSecondary}
-                        value={newSubtaskTitle}
-                        onChangeText={setNewSubtaskTitle}
-                        onSubmitEditing={handleAddSubtask}
-                        returnKeyType="done"
+            {subtasks.map((subtask: LocalSubtask | Subtask) => {
+                const id = isLocal ? (subtask as LocalSubtask).id : (subtask as Subtask)._id;
+                return (
+                    <SubtaskItem
+                        key={id}
+                        id={id}
+                        title={subtask.title}
+                        isCompleted={subtask.isCompleted}
+                        onToggle={() => handleToggle(id)}
+                        onDelete={() => handleDelete(id)}
+                        onUpdate={(title) => handleUpdate(id, title)}
+                        isEditable
+                        darkMode={isDark}
                     />
-                    {newSubtaskTitle.trim() && (
-                        <HapticTouchable
-                            style={[styles.addButton, { backgroundColor: colors.tint }]}
-                            onPress={handleAddSubtask}
-                        >
-                            <Text style={styles.addButtonText}>Add</Text>
-                        </HapticTouchable>
-                    )}
+                );
+            })}
+
+            {/* Add subtask row */}
+            <Pressable style={styles.addRow}>
+                <View style={styles.addIconOuter}>
+                    <View style={[styles.addIcon, { borderColor: C.addBorder }]}>
+                        <Ionicons name="add" size={14} color={C.textPlaceholder} />
+                    </View>
                 </View>
-            </View>
+                <TextInput
+                    style={[styles.addInput, { color: C.textPrimary }]}
+                    placeholder="Add subtask"
+                    placeholderTextColor={C.textPlaceholder}
+                    value={newSubtaskTitle}
+                    onChangeText={setNewSubtaskTitle}
+                    onSubmitEditing={handleAddSubtask}
+                    returnKeyType="done"
+                    selectionColor={C.accent}
+                />
+            </Pressable>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
-        marginBottom: 8,
+        // Parent card provides padding
     },
-    header: {
+    addRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
+        paddingVertical: 12,
     },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    iconContainer: {
-        width: 30,
-        height: 30,
-        borderRadius: 6,
+    addIconOuter: {
+        width: 36,
+        height: 36,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    headerTitle: {
-        fontSize: 17,
-        fontWeight: '500',
-    },
-    countBadge: {
-        fontSize: 15,
-        fontWeight: '500',
-    },
-    listContainer: {
-        gap: 0,
-    },
-    addContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        marginTop: 4,
+        marginRight: 8,
     },
     addIcon: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        borderWidth: 2,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 10,
     },
     addInput: {
         flex: 1,
-        fontSize: 15,
+        fontSize: 16,
         padding: 0,
-    },
-    addButton: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 6,
-        marginLeft: 8,
-    },
-    addButtonText: {
-        color: '#FFFFFF',
-        fontSize: 14,
-        fontWeight: '600',
+        fontWeight: '400',
     },
 });
