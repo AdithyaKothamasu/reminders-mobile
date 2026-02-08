@@ -1,0 +1,584 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import {
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    View,
+} from 'react-native';
+import Animated, {
+    Easing,
+    FadeIn,
+    FadeOut,
+    useAnimatedStyle,
+    useSharedValue,
+    withRepeat,
+    withSequence,
+    withSpring,
+    withTiming,
+} from 'react-native-reanimated';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
+import { useSubtasks } from '../hooks/useSubtasks';
+import { Id } from '../lib/api';
+import { formatDate, isOverdue } from '../utils/date';
+import { haptics } from '../utils/haptics';
+import { Reminder, Tag } from './ReminderItem';
+import { TagChip } from './TagChip';
+import { Checkbox } from './ui/Checkbox';
+import { SwipeableRow, SwipeAction } from './ui/SwipeableRow';
+
+// --- Priority colors ---
+const PRIORITY_COLORS: Record<string, string> = {
+    low: '#6b7280',
+    medium: '#3b82f6',
+    high: '#f59e0b',
+    urgent: '#dc2626',
+};
+
+// --- Animated Priority Icon (matches ReminderDetailSheet: ! for medium, !! for high, warning for urgent) ---
+function PriorityIndicator({ priority }: { priority: string }) {
+    const scale = useSharedValue(1);
+
+    useEffect(() => {
+        if (priority === 'urgent') {
+            scale.value = withRepeat(
+                withSequence(
+                    withTiming(1.15, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+                    withTiming(1, { duration: 800, easing: Easing.inOut(Easing.ease) })
+                ),
+                -1,
+                false
+            );
+        } else {
+            scale.value = 1;
+        }
+    }, [priority, scale]);
+
+    const animatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+    }));
+
+    const color = PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.low;
+
+    if (priority === 'urgent') {
+        return (
+            <Animated.View style={[styles.priorityIcon, animatedStyle]}>
+                <Ionicons name="warning" size={16} color={color} />
+            </Animated.View>
+        );
+    }
+
+    // medium: "!", high: "!!"
+    const exclamationText = priority === 'medium' ? '!' : '!!';
+    return (
+        <Animated.View style={[styles.priorityIcon, animatedStyle]}>
+            <Text style={[styles.priorityExclamation, { color }]}>{exclamationText}</Text>
+        </Animated.View>
+    );
+}
+
+// --- Type Badge ---
+function TypeBadge({ label, icon }: { label: string; icon: keyof typeof Ionicons.glyphMap }) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+
+    return (
+        <View style={[styles.typeBadge, {
+            backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+        }]}>
+            <Ionicons name={icon} size={10} color={colors.textTertiary} />
+            <Text style={[styles.typeBadgeText, { color: colors.textTertiary }]}>{label}</Text>
+        </View>
+    );
+}
+
+// --- Subtask Indicator (expandable) ---
+function SubtaskIndicator({ reminderId }: { reminderId: string }) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const { subtasks, isLoading, toggleComplete } = useSubtasks(reminderId as Id<'subtasks'>);
+    const [expanded, setExpanded] = useState(false);
+
+    const chevronRotation = useSharedValue(0);
+
+    useEffect(() => {
+        chevronRotation.value = withTiming(expanded ? 90 : 0, { duration: 200 });
+    }, [expanded, chevronRotation]);
+
+    const chevronStyle = useAnimatedStyle(() => ({
+        transform: [{ rotate: `${chevronRotation.value}deg` }],
+    }));
+
+    if (isLoading || subtasks.length === 0) return null;
+
+    const completedCount = subtasks.filter((s) => s.isCompleted).length;
+    const totalCount = subtasks.length;
+    const allDone = completedCount === totalCount;
+
+    const handleToggleExpand = () => {
+        haptics.light();
+        setExpanded((prev) => !prev);
+    };
+
+    const handleToggleSubtask = (id: string) => {
+        haptics.light();
+        toggleComplete(id as Id<'subtasks'>);
+    };
+
+    return (
+        <View style={styles.subtaskSection}>
+            {/* Summary row */}
+            <Pressable
+                style={styles.subtaskSummaryRow}
+                onPress={handleToggleExpand}
+                accessibilityRole="button"
+                accessibilityLabel={`${completedCount} of ${totalCount} subtasks completed. Tap to ${expanded ? 'collapse' : 'expand'}.`}
+            >
+                <Ionicons
+                    name="list-outline"
+                    size={13}
+                    color={allDone ? colors.success : colors.textTertiary}
+                />
+                <Text style={[
+                    styles.subtaskSummaryText,
+                    { color: allDone ? colors.success : colors.textTertiary },
+                ]}>
+                    {completedCount}/{totalCount} subtasks
+                </Text>
+
+                {/* Progress bar */}
+                <View style={[styles.subtaskProgressBarBg, {
+                    backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <View style={[styles.subtaskProgressBarFill, {
+                        width: `${(completedCount / totalCount) * 100}%`,
+                        backgroundColor: allDone ? colors.success : colors.tint,
+                    }]} />
+                </View>
+
+                <Animated.View style={chevronStyle}>
+                    <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} />
+                </Animated.View>
+            </Pressable>
+
+            {/* Expanded subtask list */}
+            {expanded ? (
+                <Animated.View
+                    entering={FadeIn.duration(200)}
+                    exiting={FadeOut.duration(150)}
+                    style={styles.subtaskExpandedList}
+                >
+                    {subtasks.map((subtask) => (
+                        <Pressable
+                            key={subtask._id}
+                            style={styles.subtaskInlineItem}
+                            onPress={() => handleToggleSubtask(subtask._id)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: subtask.isCompleted }}
+                            accessibilityLabel={`Subtask: ${subtask.title}`}
+                        >
+                            <Ionicons
+                                name={subtask.isCompleted ? 'checkmark-circle' : 'ellipse-outline'}
+                                size={16}
+                                color={subtask.isCompleted ? colors.success : colors.textTertiary}
+                            />
+                            <Text
+                                style={[
+                                    styles.subtaskInlineText,
+                                    { color: subtask.isCompleted ? colors.textTertiary : colors.text },
+                                    subtask.isCompleted ? styles.subtaskInlineTextDone : undefined,
+                                ]}
+                                numberOfLines={1}
+                            >
+                                {subtask.title}
+                            </Text>
+                        </Pressable>
+                    ))}
+                </Animated.View>
+            ) : null}
+        </View>
+    );
+}
+
+// --- Main ReminderCard ---
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+interface ReminderCardProps {
+    reminder: Reminder;
+    onToggleComplete: (reminder: Reminder) => void;
+    onPress: (reminder: Reminder) => void;
+    onDelete: (id: string) => void;
+    index?: number;
+}
+
+export function ReminderCard({
+    reminder,
+    onToggleComplete,
+    onPress,
+    onDelete,
+    index = 0,
+}: ReminderCardProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+
+    // Press animation
+    const scale = useSharedValue(1);
+    // Completion fade
+    const cardOpacity = useSharedValue(reminder.isCompleted ? 0.5 : 1);
+
+    useEffect(() => {
+        cardOpacity.value = withTiming(reminder.isCompleted ? 0.5 : 1, { duration: 250 });
+    }, [reminder.isCompleted, cardOpacity]);
+
+    const handlePress = () => {
+        haptics.light();
+        onPress(reminder);
+    };
+
+    const handleToggleComplete = () => {
+        onToggleComplete(reminder);
+    };
+
+    const handleDelete = () => {
+        haptics.medium();
+        onDelete(reminder._id);
+    };
+
+    const handlePressIn = () => {
+        scale.value = withSpring(0.98, { damping: 15, stiffness: 300 });
+    };
+
+    const handlePressOut = () => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+    };
+
+    const animatedCardStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+        opacity: cardOpacity.value,
+    }));
+
+    // Derived values
+    const hasPriority = !!reminder.priority && reminder.priority !== 'low';
+    const isOverdueReminder = isOverdue(reminder.dueAt);
+    const hasTags = !!reminder.tags && reminder.tags.length > 0;
+    const hasNotes = !!reminder.notes;
+    const hasDueDate = !!reminder.dueAt;
+
+    // Type badge
+    const getTypeBadge = (): { label: string; icon: keyof typeof Ionicons.glyphMap } | null => {
+        if (reminder.recurrence) return { label: 'Recurring', icon: 'repeat' };
+        if (reminder.dueAt) {
+            const d = new Date(reminder.dueAt);
+            const now = new Date();
+            if (d.toDateString() === now.toDateString()) return { label: 'Today', icon: 'sunny' };
+            return { label: 'Scheduled', icon: 'calendar-outline' };
+        }
+        return null;
+    };
+
+    const typeBadge = getTypeBadge();
+
+    // Swipe actions - delete only, simple
+    const rightActions: SwipeAction[] = [
+        {
+            label: 'Delete',
+            color: colors.destructive,
+            icon: <Ionicons name="trash-outline" size={20} color="#FFFFFF" />,
+            onPress: handleDelete,
+        },
+    ];
+
+    return (
+        <Animated.View
+            entering={FadeIn.delay(index * 50).duration(300).springify().damping(18)}
+            exiting={FadeOut.duration(200)}
+        >
+            <SwipeableRow rightActions={rightActions}>
+                <AnimatedPressable
+                    style={[
+                        styles.card,
+                        {
+                            backgroundColor: isDark ? colors.cardBackground : '#FFFFFF',
+                        },
+                        animatedCardStyle,
+                    ]}
+                    onPress={handlePress}
+                    onPressIn={handlePressIn}
+                    onPressOut={handlePressOut}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Reminder: ${reminder.title}`}
+                    accessibilityHint="Opens reminder details"
+                >
+                    {/* Row 1: Checkbox + Title + Priority */}
+                    <View style={styles.topRow}>
+                        <View style={styles.checkboxArea}>
+                            <Checkbox
+                                checked={reminder.isCompleted}
+                                onToggle={handleToggleComplete}
+                                color={reminder.listColor || colors.tint}
+                                size={20}
+                                accessibilityLabel={`Mark ${reminder.title} as ${reminder.isCompleted ? 'incomplete' : 'complete'}`}
+                            />
+                        </View>
+
+                        <View style={styles.titleArea}>
+                            <Text
+                                style={[
+                                    styles.title,
+                                    { color: colors.text },
+                                    reminder.isCompleted ? [styles.titleCompleted, { color: colors.textTertiary }] : undefined,
+                                ]}
+                                numberOfLines={2}
+                            >
+                                {reminder.title}
+                            </Text>
+                        </View>
+
+                        {hasPriority && reminder.priority ? (
+                            <PriorityIndicator priority={reminder.priority} />
+                        ) : null}
+                    </View>
+
+                    {/* Row 2: Notes */}
+                    {hasNotes && !reminder.isCompleted ? (
+                        <View style={styles.notesRow}>
+                            <Text
+                                style={[styles.notes, { color: colors.textSecondary }]}
+                                numberOfLines={1}
+                            >
+                                {reminder.notes}
+                            </Text>
+                        </View>
+                    ) : null}
+
+                    {/* Row 3: Date/Time + Type Badge */}
+                    {(hasDueDate || typeBadge) && !reminder.isCompleted ? (
+                        <View style={styles.metaRow}>
+                            {hasDueDate ? (
+                                <View style={styles.dateChip}>
+                                    <Ionicons
+                                        name={isOverdueReminder ? 'alert-circle' : 'time-outline'}
+                                        size={11}
+                                        color={isOverdueReminder ? colors.destructive : colors.textTertiary}
+                                    />
+                                    <Text style={[
+                                        styles.dateText,
+                                        { color: isOverdueReminder ? colors.destructive : colors.textTertiary },
+                                    ]}>
+                                        {formatDate(reminder.dueAt!)}
+                                    </Text>
+                                </View>
+                            ) : null}
+
+                            {hasDueDate && typeBadge ? (
+                                <Text style={[styles.metaSeparator, { color: colors.textTertiary }]}>·</Text>
+                            ) : null}
+
+                            {typeBadge ? (
+                                <TypeBadge label={typeBadge.label} icon={typeBadge.icon} />
+                            ) : null}
+                        </View>
+                    ) : null}
+
+                    {/* Row 4: Tags */}
+                    {hasTags && !reminder.isCompleted ? (
+                        <View style={styles.tagsRow}>
+                            {reminder.tags!.slice(0, 3).map((tag: Tag) => (
+                                <TagChip
+                                    key={tag._id}
+                                    name={tag.name}
+                                    color={tag.color}
+                                    icon={tag.icon}
+                                    size="small"
+                                />
+                            ))}
+                            {reminder.tags!.length > 3 ? (
+                                <View style={[styles.moreTagsBadge, {
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                                }]}>
+                                    <Text style={[styles.moreTagsText, { color: colors.textTertiary }]}>
+                                        +{reminder.tags!.length - 3}
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </View>
+                    ) : null}
+
+                    {/* Row 5: Subtask Indicator */}
+                    {!reminder.isCompleted ? (
+                        <SubtaskIndicator reminderId={reminder._id} />
+                    ) : null}
+                </AnimatedPressable>
+            </SwipeableRow>
+        </Animated.View>
+    );
+}
+
+// --- Styles ---
+const styles = StyleSheet.create({
+    // Card
+    card: {
+        borderRadius: 14,
+        borderCurve: 'continuous',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        marginBottom: 10,
+        gap: 6,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.06,
+                shadowRadius: 6,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
+    },
+
+    // Top row: checkbox + title + priority
+    topRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 10,
+    },
+    checkboxArea: {
+        paddingTop: 1,
+    },
+    titleArea: {
+        flex: 1,
+    },
+    title: {
+        fontSize: 15,
+        fontWeight: '600',
+        lineHeight: 20,
+    },
+    titleCompleted: {
+        textDecorationLine: 'line-through',
+    },
+
+    // Priority (matches ReminderDetailSheet: ! / !! text for medium/high)
+    priorityIcon: {
+        paddingTop: 2,
+        marginLeft: 4,
+    },
+    priorityExclamation: {
+        fontSize: 16,
+        fontWeight: '900',
+    },
+
+    // Notes
+    notesRow: {
+        paddingLeft: 30, // align with title (checkbox width + gap)
+    },
+    notes: {
+        fontSize: 13,
+        fontWeight: '400',
+        lineHeight: 18,
+    },
+
+    // Meta row: date + type
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingLeft: 30,
+        gap: 6,
+        flexWrap: 'wrap',
+    },
+    dateChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    dateText: {
+        fontSize: 12,
+        fontWeight: '500',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    metaSeparator: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    typeBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+        borderCurve: 'continuous',
+    },
+    typeBadgeText: {
+        fontSize: 10,
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+    },
+
+    // Tags
+    tagsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 4,
+        paddingLeft: 30,
+    },
+    moreTagsBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+        borderCurve: 'continuous',
+    },
+    moreTagsText: {
+        fontSize: 11,
+        fontWeight: '600',
+    },
+
+    // Subtask section
+    subtaskSection: {
+        paddingLeft: 30,
+    },
+    subtaskSummaryRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 2,
+    },
+    subtaskSummaryText: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    subtaskProgressBarBg: {
+        flex: 1,
+        height: 3,
+        borderRadius: 1.5,
+        marginHorizontal: 4,
+        overflow: 'hidden',
+    },
+    subtaskProgressBarFill: {
+        height: '100%',
+        borderRadius: 1.5,
+    },
+    subtaskExpandedList: {
+        paddingTop: 4,
+        gap: 2,
+    },
+    subtaskInlineItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 4,
+    },
+    subtaskInlineText: {
+        fontSize: 13,
+        fontWeight: '400',
+        flex: 1,
+    },
+    subtaskInlineTextDone: {
+        textDecorationLine: 'line-through',
+    },
+});
