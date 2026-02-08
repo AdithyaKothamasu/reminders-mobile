@@ -10,6 +10,8 @@ import Animated, {
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { haptics } from '../utils/haptics';
 
 interface AddButtonProps {
@@ -20,6 +22,10 @@ interface AddButtonProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function AddButton({ onPress, isActive = false }: AddButtonProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+
     const rotation = useSharedValue(0);
     const scale = useSharedValue(1);
 
@@ -53,7 +59,11 @@ export function AddButton({ onPress, isActive = false }: AddButtonProps) {
 
     return (
         <AnimatedPressable
-            style={[styles.button, animatedButtonStyle]}
+            style={[
+                styles.button,
+                { backgroundColor: isDark ? '#FFFFFF' : '#18181b' },
+                animatedButtonStyle,
+            ]}
             onPress={handlePress}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}
@@ -61,7 +71,7 @@ export function AddButton({ onPress, isActive = false }: AddButtonProps) {
             accessibilityLabel="Add new reminder"
         >
             <Animated.View style={animatedIconStyle}>
-                <Ionicons name="add" size={28} color="#FFFFFF" />
+                <Ionicons name="add" size={28} color={isDark ? '#18181b' : '#FFFFFF'} />
             </Animated.View>
         </AnimatedPressable>
     );
@@ -75,7 +85,7 @@ const styles = StyleSheet.create({
         width: 52,
         height: 52,
         borderRadius: 26,
-        backgroundColor: '#18181b',
+        
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 40,

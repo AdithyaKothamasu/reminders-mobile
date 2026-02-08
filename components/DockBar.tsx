@@ -1,22 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
+    NativeScrollEvent,
+    NativeSyntheticEvent,
     Platform,
     Pressable,
     ScrollView,
     StyleSheet,
     View,
 } from 'react-native';
-import Animated, {
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
-} from 'react-native-reanimated';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { Tag } from '../hooks/useTags';
 import { haptics } from '../utils/haptics';
 
-// Category types for the dock (left side - single select)
+// Category types for the dock
 export type DockCategory = 'all' | 'today' | 'scheduled' | 'recurring' | 'completed';
 
 // Category configuration
@@ -26,15 +25,14 @@ const CATEGORIES: {
     activeIcon: keyof typeof Ionicons.glyphMap;
     label: string;
 }[] = [
-        { id: 'all', icon: 'grid-outline', activeIcon: 'grid', label: 'All' },
-        { id: 'today', icon: 'sunny-outline', activeIcon: 'sunny', label: 'Today' },
-        { id: 'scheduled', icon: 'calendar-outline', activeIcon: 'calendar', label: 'Scheduled' },
-        { id: 'recurring', icon: 'repeat-outline', activeIcon: 'repeat', label: 'Recurring' },
-        { id: 'completed', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle', label: 'Completed' },
-    ];
+    { id: 'all', icon: 'grid-outline', activeIcon: 'grid', label: 'All' },
+    { id: 'today', icon: 'sunny-outline', activeIcon: 'sunny', label: 'Today' },
+    { id: 'scheduled', icon: 'calendar-outline', activeIcon: 'calendar', label: 'Scheduled' },
+    { id: 'recurring', icon: 'repeat-outline', activeIcon: 'repeat', label: 'Recurring' },
+    { id: 'completed', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle', label: 'Completed' },
+];
 
-const ICON_BUTTON_SIZE = 44;
-const ICON_BUTTON_GAP = 2;
+const BUTTON_SIZE = 50;
 
 interface DockBarProps {
     activeCategory: DockCategory | null;
@@ -45,96 +43,33 @@ interface DockBarProps {
     onAddTag?: () => void;
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+/**
+ * Resolve a tag's icon name for Ionicons.
+ * Tags store icons with an "ion:" prefix (e.g. "ion:bookmark-outline").
+ * Strips the prefix, then returns the filled variant when active
+ * and the outline variant when inactive.
+ */
+function getTagIconName(tag: Tag, isActive: boolean): keyof typeof Ionicons.glyphMap {
+    if (!tag.icon) {
+        return isActive ? 'pricetag' : 'pricetag-outline';
+    }
 
-// Animated category button with scale effect
-function CategoryButton({
-    category,
-    isActive,
-    onPress,
-}: {
-    category: (typeof CATEGORIES)[0];
-    isActive: boolean;
-    onPress: () => void;
-}) {
-    const scale = useSharedValue(1);
+    // Strip 'ion:' prefix if present
+    const rawIcon = tag.icon.startsWith('ion:') ? tag.icon.slice(4) : tag.icon;
 
-    const animatedStyle = useAnimatedStyle(() => ({
-        transform: [{ scale: scale.value }],
-    }));
+    if (isActive) {
+        // Use filled variant: remove '-outline' suffix if present
+        const filled = rawIcon.endsWith('-outline')
+            ? rawIcon.replace(/-outline$/, '')
+            : rawIcon;
+        return filled as keyof typeof Ionicons.glyphMap;
+    }
 
-    const handlePressIn = () => {
-        scale.value = withSpring(0.9, { damping: 15, stiffness: 300 });
-    };
-
-    const handlePressOut = () => {
-        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
-    };
-
-    return (
-        <AnimatedPressable
-            style={[
-                styles.iconButton,
-                animatedStyle,
-            ]}
-            onPress={onPress}
-            onPressIn={handlePressIn}
-            onPressOut={handlePressOut}
-            accessibilityRole="tab"
-            accessibilityLabel={`${category.label} reminders`}
-            accessibilityState={{ selected: isActive }}
-        >
-            <Ionicons
-                name={isActive ? category.activeIcon : category.icon}
-                size={20}
-                color={isActive ? '#FFFFFF' : '#6b7280'}
-            />
-        </AnimatedPressable>
-    );
-}
-
-// Animated tag button with scale effect
-function TagButton({
-    tag,
-    isActive,
-    onPress,
-}: {
-    tag: Tag;
-    isActive: boolean;
-    onPress: () => void;
-}) {
-    const scale = useSharedValue(1);
-
-    const animatedStyle = useAnimatedStyle(() => ({
-        transform: [{ scale: scale.value }],
-        backgroundColor: isActive ? '#e4e4e7' : 'rgba(0, 0, 0, 0.03)',
-    }));
-
-    const handlePressIn = () => {
-        scale.value = withSpring(0.9, { damping: 15, stiffness: 300 });
-    };
-
-    const handlePressOut = () => {
-        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
-    };
-
-    return (
-        <AnimatedPressable
-            style={[styles.tagButton, animatedStyle]}
-            onPress={onPress}
-            onPressIn={handlePressIn}
-            onPressOut={handlePressOut}
-            accessibilityRole="button"
-            accessibilityLabel={`Filter by tag ${tag.name}`}
-            accessibilityState={{ selected: isActive }}
-        >
-            <Ionicons
-                name={isActive ? 'pricetag' : 'pricetag-outline'}
-                size={16}
-                color={isActive ? '#18181b' : '#9ca3af'}
-            />
-        </AnimatedPressable>
-    );
+    // Use outline variant: add '-outline' if not already there
+    const outline = rawIcon.endsWith('-outline')
+        ? rawIcon
+        : `${rawIcon}-outline`;
+    return outline as keyof typeof Ionicons.glyphMap;
 }
 
 export function DockBar({
@@ -145,27 +80,69 @@ export function DockBar({
     onTagToggle,
     onAddTag,
 }: DockBarProps) {
-    const hasTags = tags.length > 0 || onAddTag;
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
 
-    // Calculate indicator position based on active category index
-    const activeIndex = useMemo(() => {
-        return CATEGORIES.findIndex(cat => cat.id === activeCategory);
-    }, [activeCategory]);
+    const scrollRef = useRef<ScrollView>(null);
+    const scrollOffsetRef = useRef(0);
+    const scrollWidthRef = useRef(0);
+    const hasTags = tags.length > 0 || !!onAddTag;
 
-    const indicatorX = useSharedValue(activeIndex >= 0 ? activeIndex * (ICON_BUTTON_SIZE + ICON_BUTTON_GAP) : 0);
+    // Track scroll position via ref (no re-renders)
+    const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        scrollOffsetRef.current = e.nativeEvent.contentOffset.x;
+    }, []);
 
-    useEffect(() => {
-        if (activeIndex >= 0) {
-            indicatorX.value = withSpring(activeIndex * (ICON_BUTTON_SIZE + ICON_BUTTON_GAP), {
-                damping: 18,
-                stiffness: 180,
+    const handleScrollViewLayout = useCallback((e: { nativeEvent: { layout: { width: number } } }) => {
+        scrollWidthRef.current = e.nativeEvent.layout.width;
+    }, []);
+
+    // Compute the x offset of an item in the flat list
+    // Categories are indices 0..4, tags start at index 5
+    const ITEM_STEP = BUTTON_SIZE + 2; // button + gap
+    const DIVIDER_SPACE = 6 + 1 + 6 + 2; // marginLeft + width + marginRight + gap
+
+    const getItemX = useCallback((flatIndex: number): number => {
+        const catCount = CATEGORIES.length;
+        if (flatIndex < catCount) {
+            return 6 + flatIndex * ITEM_STEP; // padding + index * step
+        }
+        const tagIdx = flatIndex - catCount;
+        return 6 + catCount * ITEM_STEP + DIVIDER_SPACE + tagIdx * ITEM_STEP;
+    }, [ITEM_STEP, DIVIDER_SPACE]);
+
+    // Scroll to bring a partially-hidden item fully into view
+    const scrollItemIntoView = useCallback((flatIndex: number) => {
+        if (!hasTags) return; // no scrolling when dock fills evenly
+
+        const itemX = getItemX(flatIndex);
+        const itemEnd = itemX + BUTTON_SIZE;
+        const scrollX = scrollOffsetRef.current;
+        const visibleEnd = scrollX + scrollWidthRef.current;
+        const edge = 8; // small padding so the item isn't flush against the edge
+
+        if (itemX < scrollX + edge) {
+            // Item is clipped on the left — scroll left to reveal it
+            scrollRef.current?.scrollTo({ x: Math.max(0, itemX - edge), animated: true });
+        } else if (itemEnd > visibleEnd - edge) {
+            // Item is clipped on the right — scroll right to reveal it
+            scrollRef.current?.scrollTo({
+                x: itemEnd - scrollWidthRef.current + edge,
+                animated: true,
             });
         }
-    }, [activeIndex, indicatorX]);
+    }, [hasTags, getItemX]);
 
-    const indicatorStyle = useAnimatedStyle(() => ({
-        transform: [{ translateX: indicatorX.value }],
-    }));
+    // Flash scroll indicators when tags become available to hint at scrollability
+    useEffect(() => {
+        if (hasTags) {
+            const timer = setTimeout(() => {
+                scrollRef.current?.flashScrollIndicators();
+            }, 300);
+            return () => clearTimeout(timer);
+        }
+    }, [hasTags]);
 
     const handleCategoryPress = (categoryId: DockCategory) => {
         haptics.light();
@@ -182,74 +159,132 @@ export function DockBar({
         onAddTag?.();
     };
 
+    // Simple highlight background for active items
+    const activeBg = isDark ? Colors.light.background : Colors.dark.background;
+
     return (
         <View style={styles.container}>
             <View style={styles.dockPill}>
                 {/* Blur background for iOS */}
-                {Platform.OS === 'ios' && (
-                    <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
-                )}
-                <View style={styles.backgroundOverlay} />
+                {Platform.OS === 'ios' ? (
+                    <BlurView
+                        intensity={60}
+                        tint={isDark ? 'dark' : 'light'}
+                        style={StyleSheet.absoluteFill}
+                    />
+                ) : null}
+                <View style={[styles.backgroundOverlay, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.75)' : 'rgba(28,28,30,0.92)')
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.92)'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.5)',
+                }]} />
 
-                <View style={styles.content}>
-                    {/* Categories Section with animated indicator */}
-                    <View style={styles.categoriesSection}>
-                        {/* Animated selection indicator */}
-                        <Animated.View style={[styles.selectionIndicator, indicatorStyle]} />
-
-                        {CATEGORIES.map((category) => {
-                            const isActive = activeCategory === category.id;
-                            return (
-                                <CategoryButton
-                                    key={category.id}
-                                    category={category}
-                                    isActive={isActive}
-                                    onPress={() => handleCategoryPress(category.id)}
-                                />
-                            );
-                        })}
-                    </View>
-
-                    {/* Divider */}
-                    {hasTags && <View style={styles.divider} />}
-
-                    {/* Tags Section */}
-                    {hasTags && (
-                        <View style={styles.tagsViewport}>
-                            <ScrollView
-                                horizontal
-                                bounces={false}
-                                showsHorizontalScrollIndicator={false}
-                                style={styles.tagsSection}
-                                contentContainerStyle={styles.tagsContent}
+                {/* Single horizontal ScrollView for everything */}
+                <ScrollView
+                    ref={scrollRef}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    bounces={hasTags}
+                    scrollEnabled={hasTags}
+                    onScroll={handleScroll}
+                    onLayout={handleScrollViewLayout}
+                    scrollEventThrottle={16}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        !hasTags && styles.scrollContentFill,
+                    ]}
+                >
+                    {/* Category buttons */}
+                    {CATEGORIES.map((category, catIndex) => {
+                        const isActive = activeCategory === category.id;
+                        return (
+                            <Pressable
+                                key={category.id}
+                                style={({ pressed }) => [
+                                    styles.dockButton,
+                                    isActive ? { backgroundColor: activeBg } : undefined,
+                                    pressed ? { opacity: 0.5 } : undefined,
+                                ]}
+                                onPress={() => {
+                                    scrollItemIntoView(catIndex);
+                                    handleCategoryPress(category.id);
+                                }}
+                                accessibilityRole="tab"
+                                accessibilityLabel={`${category.label} reminders`}
+                                accessibilityState={{ selected: isActive }}
                             >
-                                {tags.map((tag) => {
-                                    const isActive = selectedTags.includes(tag._id);
-                                    return (
-                                        <TagButton
-                                            key={tag._id}
-                                            tag={tag}
-                                            isActive={isActive}
-                                            onPress={() => handleTagPress(tag._id)}
-                                        />
-                                    );
-                                })}
+                                <Ionicons
+                                    name={isActive ? category.activeIcon : category.icon}
+                                    size={24}
+                                    color={isActive ? colors.textInverse : colors.textSecondary}
+                                />
+                            </Pressable>
+                        );
+                    })}
 
-                                {onAddTag && (
-                                    <AnimatedPressable
-                                        style={styles.addTagButton}
-                                        onPress={handleAddTagPress}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Add a new tag"
-                                        accessibilityHint="Opens tag creation"
-                                    >
-                                        <Ionicons name="add" size={16} color="#d1d5db" />
-                                    </AnimatedPressable>
-                                )}
-                            </ScrollView>
-                        </View>
-                    )}
-                </View>
+                    {/* Divider between categories and tags */}
+                    {hasTags ? (
+                        <View style={[styles.divider, {
+                            backgroundColor: isDark
+                                ? 'rgba(255,255,255,0.1)'
+                                : 'rgba(0,0,0,0.08)',
+                        }]} />
+                    ) : null}
+
+                    {/* Tag buttons with their own icons */}
+                    {tags.map((tag, tagIndex) => {
+                        const isActive = selectedTags.includes(tag._id);
+                        const iconName = getTagIconName(tag, isActive);
+                        return (
+                            <Pressable
+                                key={tag._id}
+                                style={({ pressed }) => [
+                                    styles.dockButton,
+                                    {
+                                        borderWidth: 1,
+                                        borderColor: isActive ? colors.text : colors.textTertiary,
+                                        backgroundColor: isActive
+                                            ? (isDark ? 'rgba(18, 20, 21, 0.12)' : 'rgba(18, 18, 19, 0.08)')
+                                            : 'transparent',
+                                    },
+                                    pressed ? { opacity: 0.5 } : undefined,
+                                ]}
+                                onPress={() => {
+                                    scrollItemIntoView(CATEGORIES.length + tagIndex);
+                                    handleTagPress(tag._id);
+                                }}
+                                accessibilityRole="checkbox"
+                                accessibilityLabel={`Select tag ${tag.name}`}
+                                accessibilityState={{ checked: isActive }}
+                            >
+                                <Ionicons
+                                    name={iconName}
+                                    size={20}
+                                    color={isActive ? colors.text : colors.textTertiary}
+                                />
+                            </Pressable>
+                    )})}
+
+                    {/* Add tag button */}
+                    {onAddTag ? (
+                        <Pressable
+                            style={({ pressed }) => [
+                                styles.addTagButton,
+                                { borderColor: colors.textTertiary },
+                                pressed ? { opacity: 0.5 } : undefined,
+                            ]}
+                            onPress={() => {
+                                scrollItemIntoView(CATEGORIES.length + tags.length);
+                                handleAddTagPress();
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Add a new tag"
+                        >
+                            <Ionicons name="add" size={16} color={colors.textTertiary} />
+                        </Pressable>
+                    ) : null}
+                </ScrollView>
             </View>
         </View>
     );
@@ -268,80 +303,49 @@ const styles = StyleSheet.create({
     dockPill: {
         width: '100%',
         borderRadius: 28,
+        borderCurve: 'continuous',
         overflow: 'hidden',
     },
     backgroundOverlay: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: Platform.OS === 'ios'
-            ? 'rgba(255, 255, 255, 0.75)'
-            : 'rgba(255, 255, 255, 0.92)',
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.5)',
+        borderRadius: 28,
+        borderCurve: 'continuous',
     },
-    content: {
+    scrollContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        width: '100%',
         paddingHorizontal: 6,
         paddingVertical: 6,
+        gap: 2,
     },
-    categoriesSection: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexShrink: 0,
-        gap: ICON_BUTTON_GAP,
-        position: 'relative',
+    scrollContentFill: {
+        flexGrow: 1,
+        justifyContent: 'space-evenly',
+        gap: 0,
     },
-    selectionIndicator: {
-        position: 'absolute',
-        width: ICON_BUTTON_SIZE,
-        height: ICON_BUTTON_SIZE,
-        borderRadius: ICON_BUTTON_SIZE / 2,
-        backgroundColor: '#18181b',
-        zIndex: 0,
-    },
-    iconButton: {
-        width: ICON_BUTTON_SIZE,
-        height: ICON_BUTTON_SIZE,
-        borderRadius: ICON_BUTTON_SIZE / 2,
+    dockButton: {
+        width: BUTTON_SIZE,
+        height: BUTTON_SIZE,
+        borderRadius: BUTTON_SIZE / 2,
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1,
     },
     divider: {
         width: 1,
         height: 28,
-        backgroundColor: 'rgba(0, 0, 0, 0.08)',
-        marginHorizontal: 8,
-    },
-    tagsViewport: {
-        flex: 1,
-        minWidth: 0,
-    },
-    tagsSection: {
-        flex: 1,
-    },
-    tagsContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingRight: 2,
-        gap: 4,
-    },
-    tagButton: {
-        width: ICON_BUTTON_SIZE,
-        height: ICON_BUTTON_SIZE,
-        borderRadius: ICON_BUTTON_SIZE / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
+        marginHorizontal: 6,
+        flexShrink: 0,
     },
     addTagButton: {
-        width: ICON_BUTTON_SIZE,
-        height: ICON_BUTTON_SIZE,
-        borderRadius: ICON_BUTTON_SIZE / 2,
+        width: BUTTON_SIZE,
+        height: BUTTON_SIZE,
+        borderRadius: BUTTON_SIZE / 2,
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1.5,
         borderStyle: 'dashed',
-        borderColor: '#d1d5db',
     },
 });

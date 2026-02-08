@@ -36,10 +36,14 @@ function TimelineReminderItem({
   reminder,
   onToggleComplete,
   onPress,
+  colors,
+  colorScheme,
 }: {
   reminder: Reminder;
   onToggleComplete: (reminder: Reminder) => void;
   onPress: (reminder: Reminder) => void;
+  colors: typeof Colors.light;
+  colorScheme: 'light' | 'dark';
 }) {
   const isCompleted = reminder.isCompleted;
 
@@ -94,10 +98,11 @@ function TimelineReminderItem({
       >
         <View style={[
           styles.checkbox,
-          isCompleted && styles.checkboxCompleted,
+          { borderColor: colors.text, backgroundColor: colors.background },
+          isCompleted && [styles.checkboxCompleted, { backgroundColor: colors.text, borderColor: colors.text }],
         ]}>
           {isCompleted && (
-            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+            <Ionicons name="checkmark" size={12} color={colors.background} />
           )}
         </View>
       </HapticTouchable>
@@ -108,7 +113,8 @@ function TimelineReminderItem({
           <Text
             style={[
               styles.reminderTitle,
-              isCompleted && styles.reminderTitleCompleted,
+              { color: colors.text },
+              isCompleted && [styles.reminderTitleCompleted, { color: colors.textSecondary }],
             ]}
             numberOfLines={1}
           >
@@ -117,8 +123,11 @@ function TimelineReminderItem({
 
           {/* Badge */}
           {badge && !isCompleted && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{badge}</Text>
+            <View style={[styles.badge, {
+              borderColor: colors.textTertiary,
+              backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
+            }]}>
+              <Text style={[styles.badgeText, { color: colors.textSecondary }]}>{badge}</Text>
             </View>
           )}
         </View>
@@ -129,6 +138,7 @@ function TimelineReminderItem({
           {dueTimeText && (
             <Text style={[
               styles.reminderMetaText,
+              { color: colors.textSecondary },
               isCompleted && styles.reminderMetaTextCompleted,
             ]}>
               {isCompleted ? 'Completed' : dueTimeText}
@@ -138,6 +148,7 @@ function TimelineReminderItem({
             <Text
               style={[
                 styles.reminderMetaText,
+                { color: colors.textSecondary },
                 isCompleted && styles.reminderMetaTextCompleted,
               ]}
               numberOfLines={1}
@@ -320,11 +331,13 @@ export default function RemindersScreen() {
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <View style={styles.emptyIconContainer}>
-        <Ionicons name="checkbox-outline" size={48} color="#a1a1aa" />
+      <View style={[styles.emptyIconContainer, {
+        backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      }]}>
+        <Ionicons name="checkbox-outline" size={48} color={colors.textTertiary} />
       </View>
-      <Text style={styles.emptyTitle}>No Reminders</Text>
-      <Text style={styles.emptySubtitle}>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reminders</Text>
+      <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
         Tap the + button to add your first reminder
       </Text>
     </View>
@@ -352,23 +365,26 @@ export default function RemindersScreen() {
         </View>
 
         <View style={styles.headerTitleRow}>
-          <Text style={styles.title}>{title}</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <HapticTouchable
-            style={styles.filterButton}
+            style={[styles.filterButton, {
+              borderColor: colors.border,
+              backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
+            }]}
             activeOpacity={0.7}
             onPress={handleFilterPress}
             accessibilityRole="button"
             accessibilityLabel="Open filters"
             accessibilityHint="Opens reminder filtering options"
           >
-            <Text style={styles.filterButtonText}>Filter</Text>
-            <Ionicons name="chevron-down" size={12} color="#6b7280" />
+            <Text style={[styles.filterButtonText, { color: colors.textSecondary }]}>Filter</Text>
+            <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
           </HapticTouchable>
         </View>
       </View>
 
       {/* Timeline line */}
-      <View style={styles.timelineLine} />
+      <View style={[styles.timelineLine, { backgroundColor: colors.separator }]} />
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
@@ -385,13 +401,15 @@ export default function RemindersScreen() {
               reminder={item}
               onToggleComplete={handleToggleComplete}
               onPress={handlePressReminder}
+              colors={colors}
+              colorScheme={colorScheme ?? 'light'}
             />
           ))}
       </Animated.ScrollView>
 
-      {/* Bottom Gradient Fade - matching HTML: h-32 bg-gradient-to-t from-[#f2f2f2] */}
+      {/* Bottom Gradient Fade */}
       <LinearGradient
-        colors={['transparent', 'transparent', 'transparent']}
+        colors={['transparent', colors.background]}
         style={styles.bottomGradient}
         pointerEvents="none"
       />
@@ -468,28 +486,22 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
-    // Matching HTML: text-[34px] leading-none font-extrabold tracking-tight
     fontSize: 34,
     fontWeight: '800',
     letterSpacing: -0.5,
-    color: '#111827', // text-gray-900
   },
   filterButton: {
-    // Matching HTML: flex items-center gap-1.5 px-3 py-1.5 border-[1.5px] border-gray-300 rounded-lg
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderWidth: 1.5,
-    borderColor: '#d1d5db', // border-gray-300
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)', // bg-white/50
   },
   filterButtonText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#374151', // text-gray-700
   },
   // Timeline line
   timelineLine: {
@@ -498,7 +510,6 @@ const styles = StyleSheet.create({
     top: 120,
     bottom: 0,
     width: 1,
-    backgroundColor: '#e5e7eb', // bg-gray-200
     zIndex: -1,
   },
   // List styles
@@ -524,22 +535,15 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   checkbox: {
-    // Matching HTML: w-5 h-5 mt-1.5 rounded-full border-2 border-gray-900 bg-[#f2f2f2]
     width: 20,
     height: 20,
     marginTop: 6,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#111827', // border-gray-900
-    backgroundColor: '#f2f2f2',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxCompleted: {
-    // Matching HTML: bg-gray-900 border-gray-900
-    backgroundColor: '#111827',
-    borderColor: '#111827',
-  },
+  checkboxCompleted: {},
   reminderContent: {
     flex: 1,
     paddingTop: 2,
@@ -551,31 +555,24 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   reminderTitle: {
-    // Matching HTML: text-lg font-bold text-gray-900 leading-tight
     flex: 1,
     fontSize: 18,
     fontWeight: '700',
-    color: '#111827',
     lineHeight: 22,
   },
   reminderTitleCompleted: {
     textDecorationLine: 'line-through',
     textDecorationStyle: 'solid',
-    color: '#6b7280',
   },
   badge: {
-    // Matching HTML: font-mono text-[9px] font-medium border border-gray-400 text-gray-600 px-2 py-0.5 rounded-full uppercase
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderWidth: 1,
-    borderColor: '#9ca3af', // border-gray-400
     borderRadius: 9999,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
   },
   badgeText: {
     fontSize: 9,
     fontWeight: '500',
-    color: '#4b5563', // text-gray-600
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     fontFamily: 'monospace',
@@ -594,9 +591,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#dc2626', // bg-red-600
   },
   reminderMetaText: {
-    // Matching HTML: font-mono text-xs text-gray-500
     fontSize: 12,
-    color: '#6b7280', // text-gray-500
     fontFamily: 'monospace',
   },
   reminderMetaTextCompleted: {
@@ -615,20 +610,17 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
     marginBottom: 24,
   },
   emptyTitle: {
     fontSize: 22,
     fontWeight: '600',
     marginBottom: 8,
-    color: '#111827',
   },
   emptySubtitle: {
     fontSize: 16,
     textAlign: 'center',
     lineHeight: 22,
-    color: '#6b7280',
   },
   // Bottom gradient
   bottomGradient: {
