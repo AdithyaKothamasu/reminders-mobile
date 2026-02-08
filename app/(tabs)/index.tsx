@@ -382,8 +382,15 @@ export default function RemindersScreen() {
         </View>
 
         <View style={styles.headerTitleRow}>
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <View ref={filterButtonRef} collapsable={false}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+          >
+            {title}
+          </Text>
+          <View ref={filterButtonRef} collapsable={false} style={{ flexShrink: 0 }}>
             <HapticTouchable
               style={[styles.filterButton, {
                 borderColor: !showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.border,
@@ -543,6 +550,7 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: '800',
     letterSpacing: -0.5,
+    flex: 1,
   },
   filterButton: {
     flexDirection: 'row',
