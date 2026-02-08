@@ -10,6 +10,8 @@ import {
     View,
 } from 'react-native';
 import { HapticTouchable } from './ui/HapticTouchable';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { SubtaskList } from './SubtaskList';
@@ -56,6 +58,10 @@ export function ReminderDetailSheet({
     onDelete,
     onEdit,
 }: ReminderDetailSheetProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+
     if (!reminder) return null;
 
     const formatDate = (timestamp: number) => {
@@ -110,16 +116,17 @@ export function ReminderDetailSheet({
             visible={visible}
             onClose={onClose}
             height={SHEET_HEIGHT}
+            backgroundColor={colors.background}
         >
             {/* Header */}
-            <View style={styles.header}>
+            <View style={[styles.header, { borderBottomColor: colors.separator }]}>
                 <HapticTouchable onPress={onClose} style={styles.headerButton}>
-                    <Text style={styles.closeButton}>Close</Text>
+                    <Text style={[styles.closeButton, { color: colors.textSecondary }]}>Close</Text>
                 </HapticTouchable>
-                <Text style={styles.headerTitle}>Details</Text>
+                <Text style={[styles.headerTitle, { color: colors.text }]}>Details</Text>
                 {onEdit ? (
                     <HapticTouchable onPress={handleEdit} style={styles.headerButton}>
-                        <Text style={styles.editButton}>Edit</Text>
+                        <Text style={[styles.editButton, { color: colors.text }]}>Edit</Text>
                     </HapticTouchable>
                 ) : (
                     <View style={styles.headerButton} />
@@ -128,26 +135,42 @@ export function ReminderDetailSheet({
 
             <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
                 {/* Title Card */}
-                <View style={styles.card}>
+                <View style={[
+                    styles.card,
+                    {
+                        backgroundColor: isDark
+                            ? colors.cardBackground
+                            : Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : colors.cardBackground,
+                        borderColor: isDark ? colors.border : 'rgba(255,255,255,0.4)',
+                    },
+                ]}>
                     {Platform.OS === 'ios' && (
-                        <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        <BlurView intensity={60} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                     )}
                     <View style={styles.cardContent}>
                         <View style={styles.titleRow}>
                             <HapticTouchable
                                 style={[
                                     styles.checkbox,
-                                    reminder.isCompleted && styles.checkboxCompleted,
+                                    {
+                                        borderColor: colors.text,
+                                        backgroundColor: colors.background,
+                                    },
+                                    reminder.isCompleted && {
+                                        backgroundColor: colors.text,
+                                        borderColor: colors.text,
+                                    },
                                 ]}
                                 onPress={handleComplete}
                             >
                                 {reminder.isCompleted && (
-                                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                                    <Ionicons name="checkmark" size={14} color={colors.textInverse} />
                                 )}
                             </HapticTouchable>
                             <Text style={[
                                 styles.title,
-                                reminder.isCompleted && styles.titleCompleted
+                                { color: colors.text },
+                                reminder.isCompleted && { textDecorationLine: 'line-through', color: colors.textSecondary },
                             ]}>
                                 {reminder.title}
                             </Text>
@@ -164,8 +187,8 @@ export function ReminderDetailSheet({
 
                         {reminder.notes && (
                             <>
-                                <View style={styles.divider} />
-                                <Text style={styles.notes}>{reminder.notes}</Text>
+                                <View style={[styles.divider, { backgroundColor: colors.separator }]} />
+                                <Text style={[styles.notes, { color: colors.textSecondary }]}>{reminder.notes}</Text>
                             </>
                         )}
                     </View>
@@ -173,17 +196,25 @@ export function ReminderDetailSheet({
 
                 {/* Due Date Card */}
                 {reminder.dueAt && (
-                    <View style={styles.card}>
+                    <View style={[
+                        styles.card,
+                        {
+                            backgroundColor: isDark
+                                ? colors.cardBackground
+                                : Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : colors.cardBackground,
+                            borderColor: isDark ? colors.border : 'rgba(255,255,255,0.4)',
+                        },
+                    ]}>
                         {Platform.OS === 'ios' && (
-                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                            <BlurView intensity={60} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                         )}
                         <View style={styles.cardContent}>
                             <View style={styles.infoRow}>
                                 <View style={[styles.infoIcon, { backgroundColor: '#3b82f6' }]}>
                                     <Ionicons name="calendar" size={16} color="#FFFFFF" />
                                 </View>
-                                <Text style={styles.infoLabel}>Due</Text>
-                                <Text style={styles.infoValue}>
+                                <Text style={[styles.infoLabel, { color: colors.text }]}>Due</Text>
+                                <Text style={[styles.infoValue, { color: colors.textSecondary }]}>
                                     {formatDate(reminder.dueAt)}
                                 </Text>
                             </View>
@@ -192,15 +223,22 @@ export function ReminderDetailSheet({
                 )}
 
                 {/* Subtasks */}
-                <View style={styles.card}>
+                <View style={[
+                    styles.card,
+                    {
+                        backgroundColor: isDark
+                            ? colors.cardBackground
+                            : Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : colors.cardBackground,
+                        borderColor: isDark ? colors.border : 'rgba(255,255,255,0.4)',
+                    },
+                ]}>
                     {Platform.OS === 'ios' && (
-                        <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        <BlurView intensity={60} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                     )}
                     <View style={styles.cardContent}>
                         <SubtaskList
                             mode="remote"
                             reminderId={reminder._id as Id<'reminders'>}
-                            darkMode={false}
                         />
                     </View>
                 </View>
@@ -208,27 +246,30 @@ export function ReminderDetailSheet({
                 {/* Actions */}
                 <View style={styles.actions}>
                     <HapticTouchable
-                        style={styles.actionButton}
+                        style={[styles.actionButton, { backgroundColor: colors.text }]}
                         onPress={handleComplete}
                         activeOpacity={0.7}
                     >
                         <Ionicons
                             name={reminder.isCompleted ? "refresh" : "checkmark-circle"}
                             size={20}
-                            color="#FFFFFF"
+                            color={colors.textInverse}
                         />
-                        <Text style={styles.actionButtonText}>
+                        <Text style={[styles.actionButtonText, { color: colors.textInverse }]}>
                             {reminder.isCompleted ? 'Mark Incomplete' : 'Mark Complete'}
                         </Text>
                     </HapticTouchable>
 
                     <HapticTouchable
-                        style={styles.deleteButton}
+                        style={[styles.deleteButton, {
+                            backgroundColor: colors.destructiveBackground,
+                            borderColor: colors.destructiveBorder,
+                        }]}
                         onPress={handleDelete}
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="trash-outline" size={20} color="#dc2626" />
-                        <Text style={styles.deleteButtonText}>Delete Reminder</Text>
+                        <Ionicons name="trash-outline" size={20} color={colors.destructive} />
+                        <Text style={[styles.deleteButtonText, { color: colors.destructive }]}>Delete Reminder</Text>
                     </HapticTouchable>
                 </View>
             </ScrollView>
@@ -244,25 +285,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingBottom: 16,
         borderBottomWidth: 1,
-        borderBottomColor: '#e5e7eb',
     },
     headerTitle: {
         fontSize: 17,
         fontWeight: '700',
-        color: '#111827',
     },
     headerButton: {
         minWidth: 60,
     },
     closeButton: {
         fontSize: 17,
-        color: '#6b7280',
         fontWeight: '500',
     },
     editButton: {
         fontSize: 17,
         fontWeight: '600',
-        color: '#111827',
         textAlign: 'right',
     },
     content: {
@@ -274,9 +311,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         marginBottom: 12,
         overflow: 'hidden',
-        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.4)',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
@@ -301,37 +336,24 @@ const styles = StyleSheet.create({
         height: 24,
         borderRadius: 12,
         borderWidth: 2,
-        borderColor: '#18181b',
-        backgroundColor: '#f2f2f2',
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
         marginTop: 2,
     },
-    checkboxCompleted: {
-        backgroundColor: '#18181b',
-        borderColor: '#18181b',
-    },
     title: {
         fontSize: 20,
         fontWeight: '700',
-        color: '#111827',
         flex: 1,
         lineHeight: 26,
     },
-    titleCompleted: {
-        textDecorationLine: 'line-through',
-        color: '#6b7280',
-    },
     divider: {
         height: 1,
-        backgroundColor: '#e5e7eb',
         marginVertical: 12,
     },
     notes: {
         fontSize: 16,
         lineHeight: 24,
-        color: '#6b7280',
     },
     // Info row
     infoRow: {
@@ -349,13 +371,11 @@ const styles = StyleSheet.create({
     infoLabel: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#111827',
     },
     infoValue: {
         fontSize: 15,
         flex: 1,
         textAlign: 'right',
-        color: '#6b7280',
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     priorityIndicator: {
@@ -379,7 +399,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         padding: 16,
         borderRadius: 14,
-        backgroundColor: '#18181b',
         gap: 10,
         ...Platform.select({
             ios: {
@@ -394,7 +413,6 @@ const styles = StyleSheet.create({
         }),
     },
     actionButtonText: {
-        color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '700',
     },
@@ -404,13 +422,10 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         padding: 16,
         borderRadius: 14,
-        backgroundColor: '#fef2f2',
         borderWidth: 1,
-        borderColor: '#fecaca',
         gap: 10,
     },
     deleteButtonText: {
-        color: '#dc2626',
         fontSize: 16,
         fontWeight: '600',
     },

@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 
 import { HapticTouchable } from './ui/HapticTouchable';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { LocalSubtask } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
@@ -32,23 +34,6 @@ import { BottomSheet } from './ui/BottomSheet';
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
 }
-
-// Dark theme color palette matching design mockup
-const DARK = {
-    background: '#1C1C1E',
-    card: '#2C2C2E',
-    elevated: '#3A3A3C',
-    textPrimary: '#F5F0E8',
-    textSecondary: '#8E8E93',
-    textPlaceholder: '#636366',
-    separator: '#38383A',
-    accent: '#4A90D9',
-    toggleOn: '#B5A580',
-    toggleOff: '#48484A',
-    destructive: '#FF453A',
-    pillBorder: '#48484A',
-    selectedBorder: '#F5F0E8',
-};
 
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -75,6 +60,9 @@ const priorityOptions: { value: PriorityLevel; label: string }[] = [
 
 export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetProps) {
     const router = useRouter();
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+
     const { isPremium } = useSubscriptionContext();
     const scrollRef = useRef<ScrollView>(null);
     const [scrollKey, setScrollKey] = useState(0);
@@ -82,21 +70,13 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     // Force fresh ScrollView mount when sheet opens to reset any stale insets
     useEffect(() => {
         if (visible) {
-            console.log('[AddReminderSheet] visible=true, incrementing scrollKey');
             setScrollKey((k) => k + 1);
-            // Wait for automaticallyAdjustKeyboardInsets to finish, then scroll to top
             const timeout = setTimeout(() => {
-                console.log('[AddReminderSheet] forcing scroll to top');
                 scrollRef.current?.scrollTo({ y: 100, animated: false });
             }, 150);
             return () => clearTimeout(timeout);
         }
     }, [visible]);
-
-    // Debug: track scroll events
-    const handleScroll = (event: any) => {
-        const y = event.nativeEvent.contentOffset.y;
-    };
 
     const [title, setTitle] = useState('');
     const [notes, setNotes] = useState('');
@@ -163,11 +143,9 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowTimePicker(!showTimePicker);
 
-        // Auto-set date to today if not set
         if (!dueDate) {
             setDueDate(new Date());
         }
-        // Initialize time if not set
         if (!dueTime) {
             setDueTime(new Date());
         }
@@ -260,11 +238,11 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     const todayString = formatDateForCalendar(new Date());
 
     return (
-        <BottomSheet visible={visible} onClose={handleClose} backgroundColor={DARK.background}>
+        <BottomSheet visible={visible} onClose={handleClose} backgroundColor={colors.cardBackground}>
             {/* Header */}
             <View style={styles.header}>
                 <HapticTouchable onPress={handleClose} style={styles.headerButton}>
-                    <Text style={styles.cancelText}>Cancel</Text>
+                    <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancel</Text>
                 </HapticTouchable>
                 <HapticTouchable
                     onPress={handleSave}
@@ -273,7 +251,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 >
                     <Text style={[
                         styles.addText,
-                        !title.trim() && styles.addTextDisabled,
+                        { color: colors.text },
+                        !title.trim() && { color: colors.textTertiary },
                     ]}>
                         Add
                     </Text>
@@ -290,54 +269,61 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 bounces={false}
                 contentInsetAdjustmentBehavior="never"
                 automaticallyAdjustKeyboardInsets
-                onScroll={handleScroll}
                 scrollEventThrottle={16}
             >
                 {/* Title Input */}
                 <TextInput
-                    style={styles.titleInput}
+                    style={[styles.titleInput, { color: colors.text }]}
                     placeholder="Title"
-                    placeholderTextColor={DARK.textPlaceholder}
+                    placeholderTextColor={colors.textTertiary}
                     value={title}
                     onChangeText={setTitle}
                     autoFocus
-                    selectionColor={DARK.accent}
+                    selectionColor={colors.tint}
                 />
 
                 {/* Notes Input */}
                 <TextInput
-                    style={styles.notesInput}
+                    style={[styles.notesInput, { color: colors.textSecondary }]}
                     placeholder="Notes"
-                    placeholderTextColor={DARK.textPlaceholder}
+                    placeholderTextColor={colors.textTertiary}
                     value={notes}
                     onChangeText={setNotes}
                     multiline
                     numberOfLines={2}
-                    selectionColor={DARK.accent}
+                    selectionColor={colors.tint}
                 />
 
                 {/* WHEN Section */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>WHEN</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>WHEN</Text>
                     <View style={styles.whenRow}>
                         {/* Date Pill */}
                         <Pressable
-                            style={[styles.whenPill, dueDate ? styles.whenPillActive : null]}
+                            style={[
+                                styles.whenPill,
+                                { backgroundColor: colors.surfaceSecondary },
+                                dueDate && { borderWidth: 1, borderColor: colors.border },
+                            ]}
                             onPress={handleDatePillPress}
                         >
-                            <Ionicons name="calendar-outline" size={18} color={dueDate ? DARK.textPrimary : DARK.textSecondary} />
-                            <Text style={[styles.whenPillText, dueDate ? styles.whenPillTextActive : null]}>
+                            <Ionicons name="calendar-outline" size={18} color={dueDate ? colors.text : colors.textSecondary} />
+                            <Text style={[styles.whenPillText, { color: dueDate ? colors.text : colors.textSecondary }]}>
                                 {dueDate ? formatDisplayDate(dueDate) : 'Date'}
                             </Text>
                         </Pressable>
 
                         {/* Time Pill */}
                         <Pressable
-                            style={[styles.whenPill, dueTime ? styles.whenPillActive : null]}
+                            style={[
+                                styles.whenPill,
+                                { backgroundColor: colors.surfaceSecondary },
+                                dueTime && { borderWidth: 1, borderColor: colors.border },
+                            ]}
                             onPress={handleTimePillPress}
                         >
-                            <Ionicons name="time-outline" size={18} color={dueTime ? DARK.textPrimary : DARK.textSecondary} />
-                            <Text style={[styles.whenPillText, dueTime ? styles.whenPillTextActive : null]}>
+                            <Ionicons name="time-outline" size={18} color={dueTime ? colors.text : colors.textSecondary} />
+                            <Text style={[styles.whenPillText, { color: dueTime ? colors.text : colors.textSecondary }]}>
                                 {dueTime ? formatDisplayTime(dueTime) : 'Time'}
                             </Text>
                         </Pressable>
@@ -345,13 +331,13 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                     {/* Inline Time Picker */}
                     {showTimePicker && (
-                        <View style={styles.timePickerContainer}>
+                        <View style={[styles.timePickerContainer, { backgroundColor: colors.surfaceSecondary }]}>
                             <DateTimePicker
                                 value={dueTime || new Date()}
                                 mode="time"
                                 display="spinner"
                                 onChange={handleTimeChange}
-                                textColor={DARK.textPrimary}
+                                textColor={colors.text}
                                 style={styles.timePicker}
                             />
                         </View>
@@ -361,12 +347,12 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 {/* Repeat Section */}
                 <View style={styles.section}>
                     <View style={styles.toggleRow}>
-                        <Text style={styles.toggleLabel}>Repeat</Text>
+                        <Text style={[styles.toggleLabel, { color: colors.text }]}>Repeat</Text>
                         <Switch
                             value={recurrenceEnabled}
                             onValueChange={handleRecurrenceToggle}
-                            trackColor={{ false: DARK.toggleOff, true: DARK.toggleOn }}
-                            thumbColor={DARK.textPrimary}
+                            trackColor={{ false: colors.border, true: colors.tint }}
+                            thumbColor="#FFFFFF"
                         />
                     </View>
                     {recurrenceEnabled && recurrence ? (
@@ -374,7 +360,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                             onPress={() => setShowRecurrenceSheet(true)}
                             style={styles.recurrenceLabelContainer}
                         >
-                            <Text style={styles.recurrenceLabel}>
+                            <Text style={[styles.recurrenceLabel, { color: colors.textSecondary }]}>
                                 {getRecurrenceLabel(recurrence)}
                             </Text>
                         </HapticTouchable>
@@ -383,7 +369,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* PRIORITY Section */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>PRIORITY</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PRIORITY</Text>
                     <View style={styles.priorityRow}>
                         {priorityOptions.map((option) => {
                             const isSelected = priority === option.value;
@@ -392,7 +378,11 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                     key={option.value}
                                     style={[
                                         styles.priorityPill,
-                                        isSelected && styles.priorityPillSelected,
+                                        { backgroundColor: colors.surfaceSecondary },
+                                        isSelected && {
+                                            borderColor: colors.text,
+                                            backgroundColor: colors.surfaceTertiary,
+                                        },
                                     ]}
                                     onPress={() => {
                                         haptics.light();
@@ -401,7 +391,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                 >
                                     <Text style={[
                                         styles.priorityPillText,
-                                        isSelected && styles.priorityPillTextSelected,
+                                        { color: colors.textSecondary },
+                                        isSelected && { color: colors.text },
                                     ]}>
                                         {option.label}
                                     </Text>
@@ -413,8 +404,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* TAGS Section */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>TAGS</Text>
-                    <View style={styles.card}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>TAGS</Text>
+                    <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <TagSelector
                             selectedTagIds={selectedTagIds}
                             onTagsChange={setSelectedTagIds}
@@ -424,8 +415,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* SUBTASKS Section */}
                 <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>SUBTASKS</Text>
-                    <View style={styles.card}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>SUBTASKS</Text>
+                    <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <SubtaskList
                             mode="local"
                             subtasks={subtasks}
@@ -479,16 +470,11 @@ const styles = StyleSheet.create({
     cancelText: {
         fontSize: 17,
         fontWeight: '500',
-        color: DARK.textSecondary,
     },
     addText: {
         fontSize: 17,
         fontWeight: '700',
-        color: DARK.textPrimary,
         textAlign: 'right',
-    },
-    addTextDisabled: {
-        color: DARK.textPlaceholder,
     },
 
     // ScrollView
@@ -501,13 +487,11 @@ const styles = StyleSheet.create({
     titleInput: {
         fontSize: 28,
         fontWeight: '700',
-        color: DARK.textPrimary,
         paddingVertical: 8,
         marginBottom: 4,
     },
     notesInput: {
         fontSize: 16,
-        color: DARK.textSecondary,
         paddingVertical: 4,
         marginBottom: 24,
         minHeight: 40,
@@ -522,7 +506,6 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         letterSpacing: 1,
-        color: DARK.textSecondary,
         marginBottom: 12,
     },
 
@@ -536,29 +519,19 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        backgroundColor: DARK.card,
         paddingVertical: 14,
         paddingHorizontal: 16,
         borderRadius: 12,
         borderCurve: 'continuous',
     },
-    whenPillActive: {
-        borderWidth: 1,
-        borderColor: DARK.pillBorder,
-    },
     whenPillText: {
         fontSize: 15,
         fontWeight: '600',
-        color: DARK.textSecondary,
-    },
-    whenPillTextActive: {
-        color: DARK.textPrimary,
     },
 
     // Time picker
     timePickerContainer: {
         marginTop: 12,
-        backgroundColor: DARK.card,
         borderRadius: 12,
         borderCurve: 'continuous',
         overflow: 'hidden',
@@ -577,14 +550,12 @@ const styles = StyleSheet.create({
     toggleLabel: {
         fontSize: 17,
         fontWeight: '600',
-        color: DARK.textPrimary,
     },
     recurrenceLabelContainer: {
         marginTop: 8,
     },
     recurrenceLabel: {
         fontSize: 15,
-        color: DARK.textSecondary,
     },
 
     // Priority pills
@@ -599,28 +570,18 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: DARK.card,
         borderWidth: 1.5,
         borderColor: 'transparent',
         borderCurve: 'continuous',
-    },
-    priorityPillSelected: {
-        borderColor: DARK.selectedBorder,
-        backgroundColor: DARK.elevated,
     },
     priorityPillText: {
         fontSize: 13,
         fontWeight: '700',
         letterSpacing: 0.5,
-        color: DARK.textSecondary,
-    },
-    priorityPillTextSelected: {
-        color: DARK.textPrimary,
     },
 
     // Cards (for Tags/Subtasks)
     card: {
-        backgroundColor: DARK.card,
         borderRadius: 12,
         borderCurve: 'continuous',
         padding: 12,

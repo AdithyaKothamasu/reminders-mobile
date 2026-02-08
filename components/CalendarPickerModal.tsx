@@ -10,22 +10,13 @@ import {
     UIManager,
     View,
 } from 'react-native';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { haptics } from '../utils/haptics';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
 }
-
-const COLORS = {
-    bg: '#1C1C1E',
-    card: '#2C2C2E',
-    elevated: '#3A3A3C',
-    text: '#F5F0E8',
-    textSecondary: '#8E8E93',
-    textDisabled: '#3A3A3C',
-    accent: '#4A90D9',
-    overlay: 'rgba(0, 0, 0, 0.6)',
-};
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_FULL = [
@@ -70,6 +61,9 @@ export function CalendarPickerModal({
     onClose,
     minDate,
 }: CalendarPickerModalProps) {
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+
     const today = useMemo(() => new Date(), []);
     const todayYear = today.getFullYear();
     const todayMonth = today.getMonth();
@@ -205,7 +199,7 @@ export function CalendarPickerModal({
         const selectedParsed = selectedDate ? parseDate(selectedDate) : null;
 
         // Build grid cells
-        const cells: Array<{ day: number; inMonth: boolean; disabled: boolean }> = [];
+        const cells: { day: number; inMonth: boolean; disabled: boolean }[] = [];
 
         // Previous month trailing days
         const prevMonthDays = getDaysInMonth(
@@ -237,16 +231,16 @@ export function CalendarPickerModal({
                 {/* Header */}
                 <View style={styles.navRow}>
                     <Pressable onPress={goToPrevMonth} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-back" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
                     </Pressable>
                     <Pressable onPress={openMonthView} style={styles.navTitleButton} hitSlop={4}>
-                        <Text style={styles.navTitle}>
+                        <Text style={[styles.navTitle, { color: colors.text }]}>
                             {MONTH_FULL[viewMonth]} {viewYear}
                         </Text>
-                        <Ionicons name="chevron-down" size={14} color={COLORS.textSecondary} style={{ marginLeft: 4 }} />
+                        <Ionicons name="chevron-down" size={14} color={colors.textSecondary} style={{ marginLeft: 4 }} />
                     </Pressable>
                     <Pressable onPress={goToNextMonth} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                     </Pressable>
                 </View>
 
@@ -254,7 +248,7 @@ export function CalendarPickerModal({
                 <View style={styles.dayHeaderRow}>
                     {DAY_HEADERS.map((d, i) => (
                         <View key={i} style={styles.dayHeaderCell}>
-                            <Text style={styles.dayHeaderText}>{d}</Text>
+                            <Text style={[styles.dayHeaderText, { color: colors.textSecondary }]}>{d}</Text>
                         </View>
                     ))}
                 </View>
@@ -290,17 +284,18 @@ export function CalendarPickerModal({
                                         <View
                                             style={[
                                                 styles.dayCellInner,
-                                                isSelected && styles.dayCellSelected,
-                                                isToday && !isSelected && styles.dayCellToday,
+                                                isSelected && { backgroundColor: colors.tint },
+                                                isToday && !isSelected && { borderWidth: 1.5, borderColor: colors.tint },
                                             ]}
                                         >
                                             <Text
                                                 style={[
                                                     styles.dayText,
-                                                    !cell.inMonth && styles.dayTextOutside,
-                                                    cell.disabled && cell.inMonth && styles.dayTextDisabled,
-                                                    isToday && !isSelected && styles.dayTextTodayHighlight,
-                                                    isSelected && styles.dayTextSelected,
+                                                    { color: colors.text },
+                                                    !cell.inMonth && { color: colors.surfaceTertiary },
+                                                    cell.disabled && cell.inMonth && { color: colors.surfaceTertiary },
+                                                    isToday && !isSelected && { color: colors.tint, fontWeight: '700' },
+                                                    isSelected && { color: '#FFFFFF', fontWeight: '700' },
                                                 ]}
                                             >
                                                 {cell.day}
@@ -325,18 +320,18 @@ export function CalendarPickerModal({
                 {/* Header */}
                 <View style={styles.navRow}>
                     <Pressable onPress={goToPrevYear} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-back" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
                     </Pressable>
                     <Pressable onPress={openYearView} style={styles.navTitleButton} hitSlop={4}>
-                        <Text style={styles.navTitle}>{viewYear}</Text>
-                        <Ionicons name="chevron-down" size={14} color={COLORS.textSecondary} style={{ marginLeft: 4 }} />
+                        <Text style={[styles.navTitle, { color: colors.text }]}>{viewYear}</Text>
+                        <Ionicons name="chevron-down" size={14} color={colors.textSecondary} style={{ marginLeft: 4 }} />
                     </Pressable>
                     <Pressable onPress={goToNextYear} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                     </Pressable>
                 </View>
 
-                {/* Month grid: 4 rows × 3 columns */}
+                {/* Month grid: 4 rows x 3 columns */}
                 <View style={styles.monthGrid}>
                     {Array.from({ length: 4 }).map((_, rowIdx) => (
                         <View key={rowIdx} style={styles.monthRow}>
@@ -355,8 +350,9 @@ export function CalendarPickerModal({
                                         key={colIdx}
                                         style={[
                                             styles.monthCell,
-                                            isSelected && styles.monthCellSelected,
-                                            isCurrent && !isSelected && styles.monthCellCurrent,
+                                            { backgroundColor: colors.surfaceSecondary, borderColor: 'transparent' },
+                                            isSelected && { backgroundColor: colors.tint, borderColor: colors.tint },
+                                            isCurrent && !isSelected && { borderColor: colors.tint },
                                         ]}
                                         onPress={disabled ? undefined : () => selectMonth(monthIdx)}
                                         disabled={disabled}
@@ -364,9 +360,10 @@ export function CalendarPickerModal({
                                         <Text
                                             style={[
                                                 styles.monthText,
-                                                disabled && styles.monthTextDisabled,
-                                                isCurrent && !isSelected && styles.monthTextCurrent,
-                                                isSelected && styles.monthTextSelected,
+                                                { color: colors.text },
+                                                disabled && { color: colors.surfaceTertiary },
+                                                isCurrent && !isSelected && { color: colors.tint },
+                                                isSelected && { color: '#FFFFFF', fontWeight: '700' },
                                             ]}
                                         >
                                             {name}
@@ -392,19 +389,19 @@ export function CalendarPickerModal({
                 {/* Header */}
                 <View style={styles.navRow}>
                     <Pressable onPress={goToPrevYearPage} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-back" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
                     </Pressable>
                     <View style={styles.navTitleButton}>
-                        <Text style={styles.navTitle}>
+                        <Text style={[styles.navTitle, { color: colors.text }]}>
                             {startYear} – {startYear + 11}
                         </Text>
                     </View>
                     <Pressable onPress={goToNextYearPage} style={styles.navArrow} hitSlop={12}>
-                        <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
+                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                     </Pressable>
                 </View>
 
-                {/* Year grid: 4 rows × 3 columns */}
+                {/* Year grid: 4 rows x 3 columns */}
                 <View style={styles.monthGrid}>
                     {Array.from({ length: 4 }).map((_, rowIdx) => (
                         <View key={rowIdx} style={styles.monthRow}>
@@ -419,8 +416,9 @@ export function CalendarPickerModal({
                                         key={colIdx}
                                         style={[
                                             styles.monthCell,
-                                            isSelected && styles.monthCellSelected,
-                                            isCurrent && !isSelected && styles.monthCellCurrent,
+                                            { backgroundColor: colors.surfaceSecondary, borderColor: 'transparent' },
+                                            isSelected && { backgroundColor: colors.tint, borderColor: colors.tint },
+                                            isCurrent && !isSelected && { borderColor: colors.tint },
                                         ]}
                                         onPress={disabled ? undefined : () => selectYear(year)}
                                         disabled={disabled}
@@ -428,9 +426,10 @@ export function CalendarPickerModal({
                                         <Text
                                             style={[
                                                 styles.monthText,
-                                                disabled && styles.monthTextDisabled,
-                                                isCurrent && !isSelected && styles.monthTextCurrent,
-                                                isSelected && styles.monthTextSelected,
+                                                { color: colors.text },
+                                                disabled && { color: colors.surfaceTertiary },
+                                                isCurrent && !isSelected && { color: colors.tint },
+                                                isSelected && { color: '#FFFFFF', fontWeight: '700' },
                                             ]}
                                         >
                                             {year}
@@ -460,8 +459,8 @@ export function CalendarPickerModal({
                         }}
                         style={styles.breadcrumbButton}
                     >
-                        <Ionicons name="chevron-back" size={16} color={COLORS.accent} />
-                        <Text style={styles.breadcrumbText}>
+                        <Ionicons name="chevron-back" size={16} color={colors.tint} />
+                        <Text style={[styles.breadcrumbText, { color: colors.tint }]}>
                             {MONTH_FULL[viewMonth]}
                         </Text>
                     </Pressable>
@@ -474,8 +473,8 @@ export function CalendarPickerModal({
                         }}
                         style={styles.breadcrumbButton}
                     >
-                        <Ionicons name="chevron-back" size={16} color={COLORS.accent} />
-                        <Text style={styles.breadcrumbText}>
+                        <Ionicons name="chevron-back" size={16} color={colors.tint} />
+                        <Text style={[styles.breadcrumbText, { color: colors.tint }]}>
                             {MONTH_SHORT[viewMonth]} {viewYear}
                         </Text>
                     </Pressable>
@@ -492,9 +491,9 @@ export function CalendarPickerModal({
             onRequestClose={handleClose}
             statusBarTranslucent
         >
-            <Pressable style={styles.overlay} onPress={handleClose}>
+            <Pressable style={[styles.overlay, { backgroundColor: colors.overlay }]} onPress={handleClose}>
                 <Pressable
-                    style={styles.container}
+                    style={[styles.container, { backgroundColor: colors.cardBackground }]}
                     onPress={(e) => e.stopPropagation()}
                 >
                     {/* Top bar */}
@@ -502,10 +501,10 @@ export function CalendarPickerModal({
                         {renderBreadcrumb()}
                         <Pressable
                             onPress={handleClose}
-                            style={styles.closeButton}
+                            style={[styles.closeButton, { backgroundColor: colors.surfaceSecondary }]}
                             hitSlop={8}
                         >
-                            <Ionicons name="close" size={18} color={COLORS.textSecondary} />
+                            <Ionicons name="close" size={18} color={colors.textSecondary} />
                         </Pressable>
                     </View>
 
@@ -527,7 +526,6 @@ const CELL_SIZE = 42;
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: COLORS.overlay,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -535,7 +533,6 @@ const styles = StyleSheet.create({
         width: '88%',
         borderRadius: 16,
         overflow: 'hidden',
-        backgroundColor: COLORS.bg,
         borderCurve: 'continuous',
     },
     topBar: {
@@ -551,7 +548,6 @@ const styles = StyleSheet.create({
         width: 28,
         height: 28,
         borderRadius: 14,
-        backgroundColor: COLORS.card,
         alignItems: 'center',
         justifyContent: 'center',
         marginLeft: 'auto',
@@ -569,7 +565,6 @@ const styles = StyleSheet.create({
     breadcrumbText: {
         fontSize: 15,
         fontWeight: '600',
-        color: COLORS.accent,
     },
     body: {
         paddingHorizontal: 12,
@@ -602,7 +597,6 @@ const styles = StyleSheet.create({
     navTitle: {
         fontSize: 17,
         fontWeight: '700',
-        color: COLORS.text,
     },
 
     // --- Day view ---
@@ -618,7 +612,6 @@ const styles = StyleSheet.create({
     dayHeaderText: {
         fontSize: 13,
         fontWeight: '600',
-        color: COLORS.textSecondary,
     },
     dayGrid: {
         gap: 2,
@@ -639,31 +632,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    dayCellSelected: {
-        backgroundColor: COLORS.accent,
-    },
-    dayCellToday: {
-        borderWidth: 1.5,
-        borderColor: COLORS.accent,
-    },
     dayText: {
         fontSize: 16,
         fontWeight: '500',
-        color: COLORS.text,
-    },
-    dayTextOutside: {
-        color: COLORS.textDisabled,
-    },
-    dayTextDisabled: {
-        color: COLORS.textDisabled,
-    },
-    dayTextTodayHighlight: {
-        color: COLORS.accent,
-        fontWeight: '700',
-    },
-    dayTextSelected: {
-        color: '#FFFFFF',
-        fontWeight: '700',
     },
 
     // --- Month / Year grid (shared) ---
@@ -681,31 +652,11 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         paddingVertical: 14,
         borderRadius: 12,
-        backgroundColor: COLORS.card,
         borderCurve: 'continuous',
         borderWidth: 1.5,
-        borderColor: 'transparent',
-    },
-    monthCellSelected: {
-        backgroundColor: COLORS.accent,
-        borderColor: COLORS.accent,
-    },
-    monthCellCurrent: {
-        borderColor: COLORS.accent,
     },
     monthText: {
         fontSize: 15,
         fontWeight: '600',
-        color: COLORS.text,
-    },
-    monthTextDisabled: {
-        color: COLORS.textDisabled,
-    },
-    monthTextCurrent: {
-        color: COLORS.accent,
-    },
-    monthTextSelected: {
-        color: '#FFFFFF',
-        fontWeight: '700',
     },
 });

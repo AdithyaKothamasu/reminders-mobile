@@ -6,33 +6,18 @@ import {
     TextInput,
     View,
 } from 'react-native';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { generateLocalSubtaskId, LocalSubtask, Subtask, useSubtasks } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { SubtaskItem } from './SubtaskItem';
-
-// Color palettes
-const PALETTE = {
-    dark: {
-        textPrimary: '#F5F0E8',
-        textPlaceholder: '#636366',
-        addBorder: '#636366',
-        accent: '#30D158',
-    },
-    light: {
-        textPrimary: '#1C1C1E',
-        textPlaceholder: '#8E8E93',
-        addBorder: '#C7C7CC',
-        accent: '#34C759',
-    },
-};
 
 interface SubtaskListLocalProps {
     mode: 'local';
     subtasks: LocalSubtask[];
     onSubtasksChange: (subtasks: LocalSubtask[]) => void;
     reminderId?: never;
-    darkMode?: boolean;
 }
 
 interface SubtaskListRemoteProps {
@@ -40,14 +25,13 @@ interface SubtaskListRemoteProps {
     reminderId: Id<'reminders'>;
     subtasks?: never;
     onSubtasksChange?: never;
-    darkMode?: boolean;
 }
 
 type SubtaskListProps = SubtaskListLocalProps | SubtaskListRemoteProps;
 
 export function SubtaskList(props: SubtaskListProps) {
-    const isDark = props.darkMode ?? true;
-    const C = isDark ? PALETTE.dark : PALETTE.light;
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
 
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
 
@@ -123,7 +107,6 @@ export function SubtaskList(props: SubtaskListProps) {
                         onDelete={() => handleDelete(id)}
                         onUpdate={(title) => handleUpdate(id, title)}
                         isEditable
-                        darkMode={isDark}
                     />
                 );
             })}
@@ -131,19 +114,19 @@ export function SubtaskList(props: SubtaskListProps) {
             {/* Add subtask row */}
             <Pressable style={styles.addRow}>
                 <View style={styles.addIconOuter}>
-                    <View style={[styles.addIcon, { borderColor: C.addBorder }]}>
-                        <Ionicons name="add" size={14} color={C.textPlaceholder} />
+                    <View style={[styles.addIcon, { borderColor: colors.textTertiary }]}>
+                        <Ionicons name="add" size={14} color={colors.textTertiary} />
                     </View>
                 </View>
                 <TextInput
-                    style={[styles.addInput, { color: C.textPrimary }]}
+                    style={[styles.addInput, { color: colors.text }]}
                     placeholder="Add subtask"
-                    placeholderTextColor={C.textPlaceholder}
+                    placeholderTextColor={colors.textTertiary}
                     value={newSubtaskTitle}
                     onChangeText={setNewSubtaskTitle}
                     onSubmitEditing={handleAddSubtask}
                     returnKeyType="done"
-                    selectionColor={C.accent}
+                    selectionColor={colors.success}
                 />
             </Pressable>
         </View>

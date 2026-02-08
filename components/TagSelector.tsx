@@ -143,7 +143,6 @@ export function TagSelectorSheet({
 }: TagSelectorSheetProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
 
     const { tags, createTag } = useTags();
     const [searchQuery, setSearchQuery] = useState('');
@@ -197,7 +196,7 @@ export function TagSelectorSheet({
 
     return (
         <BottomSheet visible={visible} onClose={handleClose}>
-            <View style={styles.sheetHeader}>
+            <View style={[styles.sheetHeader, { borderBottomColor: colors.separator }]}>
                 <HapticTouchable onPress={handleClose}>
                     <Text style={[styles.cancelButton, { color: colors.tint }]}>Done</Text>
                 </HapticTouchable>
@@ -212,7 +211,7 @@ export function TagSelectorSheet({
             </View>
 
             {/* Search Bar */}
-            <View style={[styles.searchContainer, { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }]}>
+            <View style={[styles.searchContainer, { backgroundColor: colors.surfaceSecondary }]}>
                 <Ionicons name="search" size={18} color={colors.textSecondary} />
                 <TextInput
                     style={[styles.searchInput, { color: colors.text }]}
@@ -230,7 +229,7 @@ export function TagSelectorSheet({
 
             {/* Create New Tag Form */}
             {showCreateForm && (
-                <View style={[styles.createForm, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                <View style={[styles.createForm, { backgroundColor: colors.cardBackground }]}>
                     <Text style={[styles.createFormTitle, { color: colors.textSecondary }]}>
                         CREATE NEW TAG
                     </Text>
@@ -240,7 +239,7 @@ export function TagSelectorSheet({
                                 styles.createFormInput,
                                 {
                                     color: colors.text,
-                                    backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7',
+                                    backgroundColor: colors.surfaceSecondary,
                                 },
                             ]}
                             placeholder="Tag name"
@@ -280,7 +279,7 @@ export function TagSelectorSheet({
                                     style={[
                                         styles.iconOption,
                                         {
-                                            backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7',
+                                            backgroundColor: colors.surfaceSecondary,
                                             borderColor: newTagIcon === `ion:${iconName}` ? newTagColor : 'transparent',
                                         },
                                         newTagIcon === `ion:${iconName}` && styles.iconOptionSelected,
@@ -360,7 +359,7 @@ export function TagSelectorSheet({
                                 key={tag._id}
                                 style={[
                                     styles.tagRow,
-                                    { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' },
+                                    { backgroundColor: colors.cardBackground },
                                 ]}
                                 onPress={() => handleToggleTag(tag._id)}
                                 accessibilityRole="button"
@@ -371,7 +370,7 @@ export function TagSelectorSheet({
                                     <View
                                         style={[
                                             styles.tagIconContainer,
-                                            { backgroundColor: tag.color || '#007AFF' },
+                                            { backgroundColor: tag.color || colors.tint },
                                         ]}
                                     >
                                         {tag.icon?.startsWith('ion:') ? (
@@ -432,7 +431,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingBottom: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.1)',
     },
     sheetTitle: {
         fontSize: 17,

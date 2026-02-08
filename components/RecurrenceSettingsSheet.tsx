@@ -58,7 +58,6 @@ export function RecurrenceSettingsSheet({
 }: RecurrenceSettingsSheetProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
 
     // Local state for editing
     const [pattern, setPattern] = useState<RecurrencePattern>('daily');
@@ -217,7 +216,7 @@ export function RecurrenceSettingsSheet({
 
     return (
         <BottomSheet visible={visible} onClose={onClose} height={600}>
-            <View style={styles.header}>
+            <View style={[styles.header, { borderBottomColor: colors.separator }]}>
                 <HapticTouchable onPress={onClose}>
                     <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
                 </HapticTouchable>
@@ -233,7 +232,7 @@ export function RecurrenceSettingsSheet({
                     <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                         Frequency
                     </Text>
-                    <View style={[styles.patternList, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                    <View style={[styles.patternList, { backgroundColor: colors.cardBackground }]}>
                         {PATTERN_OPTIONS.map((option, index) => (
                             <React.Fragment key={option.value}>
                                 <HapticTouchable
@@ -267,7 +266,7 @@ export function RecurrenceSettingsSheet({
                                     <View
                                         style={[
                                             styles.separator,
-                                            { backgroundColor: isDark ? '#38383A' : '#E5E5EA' },
+                                            { backgroundColor: colors.separator },
                                         ]}
                                     />
                                 )}
@@ -292,7 +291,7 @@ export function RecurrenceSettingsSheet({
                                         {
                                             backgroundColor: daysOfWeek.includes(index)
                                                 ? colors.tint
-                                                : isDark ? '#1C1C1E' : '#FFFFFF',
+                                                : colors.cardBackground,
                                         },
                                     ]}
                                 >
@@ -325,12 +324,12 @@ export function RecurrenceSettingsSheet({
                         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                             Interval
                         </Text>
-                        <View style={[styles.customIntervalContainer, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                        <View style={[styles.customIntervalContainer, { backgroundColor: colors.cardBackground }]}>
                             <Text style={[styles.customIntervalLabel, { color: colors.text }]}>
                                 Every
                             </Text>
                             <TextInput
-                                style={[styles.intervalInput, { color: colors.text, borderColor: isDark ? '#38383A' : '#E5E5EA' }]}
+                                style={[styles.intervalInput, { color: colors.text, borderColor: colors.separator }]}
                                 value={String(interval)}
                                 onChangeText={(text) => setInterval(parseInt(text) || 1)}
                                 keyboardType="number-pad"
@@ -377,7 +376,7 @@ export function RecurrenceSettingsSheet({
                     <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                         End Repeat
                     </Text>
-                    <View style={[styles.endTypeList, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                    <View style={[styles.endTypeList, { backgroundColor: colors.cardBackground }]}>
                         {END_TYPE_OPTIONS.map((option, index) => (
                             <React.Fragment key={option.value}>
                                 <HapticTouchable
@@ -405,7 +404,7 @@ export function RecurrenceSettingsSheet({
                                         {option.value === 'count' && endType === 'count' && (
                                             <View style={styles.countInputContainer}>
                                                 <TextInput
-                                                    style={[styles.countInput, { color: colors.text, borderColor: isDark ? '#38383A' : '#E5E5EA' }]}
+                                                    style={[styles.countInput, { color: colors.text, borderColor: colors.separator }]}
                                                     value={String(endCount)}
                                                     onChangeText={(text) => setEndCount(parseInt(text) || 1)}
                                                     keyboardType="number-pad"
@@ -427,7 +426,7 @@ export function RecurrenceSettingsSheet({
                                     <View
                                         style={[
                                             styles.separator,
-                                            { backgroundColor: isDark ? '#38383A' : '#E5E5EA' },
+                                            { backgroundColor: colors.separator },
                                         ]}
                                     />
                                 )}
@@ -437,7 +436,7 @@ export function RecurrenceSettingsSheet({
 
                     {/* End Date Picker */}
                     {endType === 'date' && showEndDatePicker && (
-                        <View style={[styles.datePickerContainer, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                        <View style={[styles.datePickerContainer, { backgroundColor: colors.cardBackground }]}>
                             <DateTimePicker
                                 value={endDate}
                                 mode="date"
@@ -483,7 +482,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingBottom: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.1)',
     },
     headerTitle: {
         fontSize: 17,

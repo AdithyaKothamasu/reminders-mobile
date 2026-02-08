@@ -13,27 +13,9 @@ import Animated, {
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
+import { Colors } from '../constants/Colors';
+import { useColorScheme } from '../hooks/use-color-scheme';
 import { haptics } from '../utils/haptics';
-
-// Color palettes
-const PALETTE = {
-    dark: {
-        textPrimary: '#F5F0E8',
-        textCompleted: '#636366',
-        checkCompleted: '#30D158',
-        checkBorder: '#636366',
-        separator: '#38383A',
-        deleteIcon: '#48484A',
-    },
-    light: {
-        textPrimary: '#1C1C1E',
-        textCompleted: '#8E8E93',
-        checkCompleted: '#34C759',
-        checkBorder: '#C7C7CC',
-        separator: '#E5E5EA',
-        deleteIcon: '#C7C7CC',
-    },
-};
 
 interface SubtaskItemProps {
     id: string;
@@ -43,7 +25,6 @@ interface SubtaskItemProps {
     onDelete: () => void;
     onUpdate?: (title: string) => void;
     isEditable?: boolean;
-    darkMode?: boolean;
 }
 
 export function SubtaskItem({
@@ -53,9 +34,9 @@ export function SubtaskItem({
     onDelete,
     onUpdate,
     isEditable = true,
-    darkMode = true,
 }: SubtaskItemProps) {
-    const C = darkMode ? PALETTE.dark : PALETTE.light;
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
 
     const [isEditing, setIsEditing] = useState(false);
     const [editedTitle, setEditedTitle] = useState(title);
@@ -74,14 +55,11 @@ export function SubtaskItem({
         setEditedTitle(title);
     }, [title]);
 
-    const checkColor = C.checkCompleted;
-    const borderColor = C.checkBorder;
-
     const animatedCheckboxStyle = useAnimatedStyle(() => {
         const filled = interpolate(progress.value, [0, 1], [0, 1]);
         return {
-            backgroundColor: filled === 1 ? checkColor : 'transparent',
-            borderColor: isCompleted ? checkColor : borderColor,
+            backgroundColor: filled === 1 ? colors.success : 'transparent',
+            borderColor: isCompleted ? colors.success : colors.textTertiary,
             borderWidth: isCompleted ? 0 : 1.5,
         };
     });
@@ -124,7 +102,7 @@ export function SubtaskItem({
     };
 
     return (
-        <View style={[styles.container, { borderBottomColor: C.separator }]}>
+        <View style={[styles.container, { borderBottomColor: colors.separator }]}>
             {/* Checkbox */}
             <Pressable
                 style={styles.checkboxHitArea}
@@ -144,14 +122,14 @@ export function SubtaskItem({
             {isEditing ? (
                 <TextInput
                     ref={inputRef}
-                    style={[styles.editInput, { color: C.textPrimary }]}
+                    style={[styles.editInput, { color: colors.text }]}
                     value={editedTitle}
                     onChangeText={setEditedTitle}
                     onSubmitEditing={handleSubmitEdit}
                     onBlur={handleSubmitEdit}
                     returnKeyType="done"
                     autoFocus
-                    selectionColor={C.checkCompleted}
+                    selectionColor={colors.success}
                 />
             ) : (
                 <Pressable
@@ -165,8 +143,8 @@ export function SubtaskItem({
                     <Text
                         style={[
                             styles.title,
-                            { color: C.textPrimary },
-                            isCompleted && [styles.titleCompleted, { color: C.textCompleted }],
+                            { color: colors.text },
+                            isCompleted && [styles.titleCompleted, { color: colors.textTertiary }],
                         ]}
                         numberOfLines={2}
                     >
@@ -183,7 +161,7 @@ export function SubtaskItem({
                 accessibilityRole="button"
                 accessibilityLabel={`Delete subtask ${title}`}
             >
-                <Ionicons name="close" size={16} color={C.deleteIcon} />
+                <Ionicons name="close" size={16} color={colors.textTertiary} />
             </Pressable>
         </View>
     );
