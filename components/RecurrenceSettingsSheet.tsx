@@ -1,9 +1,10 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     Alert,
+    Dimensions,
     Keyboard,
     LayoutAnimation,
     Platform,
@@ -14,7 +15,14 @@ import {
     UIManager,
     View,
 } from 'react-native';
+import Animated, {
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
+    Easing,
+} from 'react-native-reanimated';
 import { HapticTouchable } from './ui/HapticTouchable';
+import { CustomRecurrencePage } from './CustomRecurrencePage';
 import { Colors } from '../constants/Colors';
 import { EndType, IntervalUnit, RecurrenceConfig, RecurrencePattern } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
@@ -28,6 +36,8 @@ import {
 } from '../utils/recurrence-utils';
 import { BottomSheet } from './ui/BottomSheet';
 
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
 }
@@ -40,13 +50,6 @@ interface RecurrenceSettingsSheetProps {
     isPremium?: boolean;
     onUpgrade?: () => void;
 }
-
-const INTERVAL_UNITS: { label: string; value: IntervalUnit }[] = [
-    { label: "days", value: "day" },
-    { label: "weeks", value: "week" },
-    { label: "months", value: "month" },
-    { label: "years", value: "year" },
-];
 
 export function RecurrenceSettingsSheet({
     visible,
@@ -69,6 +72,32 @@ export function RecurrenceSettingsSheet({
     const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>('day');
     const [showEndDatePicker, setShowEndDatePicker] = useState(false);
 
+    // Custom page navigation
+    const [showCustomPage, setShowCustomPage] = useState(false);
+    const [customConfig, setCustomConfig] = useState<RecurrenceConfig | null>(null);
+    const slideX = useSharedValue(0);
+
+    const animateToCustom = useCallback(() => {
+        setShowCustomPage(true);
+        slideX.value = withTiming(-SCREEN_WIDTH, {
+            duration: 300,
+            easing: Easing.out(Easing.cubic),
+        });
+    }, [slideX]);
+
+    const animateFromCustom = useCallback(() => {
+        slideX.value = withTiming(0, {
+            duration: 300,
+            easing: Easing.out(Easing.cubic),
+        });
+        // Delay hiding custom page until animation finishes
+        setTimeout(() => setShowCustomPage(false), 320);
+    }, [slideX]);
+
+    const slideStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: slideX.value }],
+    }));
+
     // Initialize from value when sheet opens
     useEffect(() => {
         if (visible) {
@@ -80,6 +109,10 @@ export function RecurrenceSettingsSheet({
                 setEndCount(value.endCount || 10);
                 setInterval(value.interval || 1);
                 setIntervalUnit(value.intervalUnit || 'day');
+                // Preserve custom config for the custom page
+                if (value.pattern === 'custom') {
+                    setCustomConfig(value);
+                }
             } else {
                 // Default to daily
                 const defaultConfig = getDefaultRecurrence('daily');
@@ -90,10 +123,13 @@ export function RecurrenceSettingsSheet({
                 setEndCount(10);
                 setInterval(1);
                 setIntervalUnit('day');
+                setCustomConfig(null);
             }
             setShowEndDatePicker(false);
+            setShowCustomPage(false);
+            slideX.value = 0;
         }
-    }, [visible, value]);
+    }, [visible, value, slideX]);
 
     const showUpgradeAlert = (feature: string) => {
         haptics.warning();
@@ -115,6 +151,13 @@ export function RecurrenceSettingsSheet({
         }
 
         haptics.selection();
+
+        // Navigate to custom page instead of selecting inline
+        if (newPattern === 'custom') {
+            animateToCustom();
+            return;
+        }
+
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setPattern(newPattern);
 
@@ -128,6 +171,25 @@ export function RecurrenceSettingsSheet({
             setDaysOfWeek([]);
         }
     };
+
+    const handleCustomBack = useCallback(() => {
+        animateFromCustom();
+    }, [animateFromCustom]);
+
+    const handleCustomDone = useCallback((config: RecurrenceConfig) => {
+        // Store the full custom config
+        setCustomConfig(config);
+        setPattern('custom');
+        setInterval(config.interval || 1);
+        setIntervalUnit(config.intervalUnit || 'day');
+        // Preserve end type from custom page if set, otherwise keep current
+        if (config.endType) {
+            setEndType(config.endType);
+            if (config.endDate) setEndDate(new Date(config.endDate));
+            if (config.endCount) setEndCount(config.endCount);
+        }
+        animateFromCustom();
+    }, [animateFromCustom]);
 
     const toggleDay = (dayIndex: number) => {
         haptics.light();
@@ -180,7 +242,17 @@ export function RecurrenceSettingsSheet({
             config.dayOfMonth = new Date().getDate();
         }
 
-        if (pattern === 'custom') {
+        if (pattern === 'custom' && customConfig) {
+            // Use the full custom config from the custom page
+            config.interval = customConfig.interval;
+            config.intervalUnit = customConfig.intervalUnit;
+            config.daysOfWeek = customConfig.daysOfWeek;
+            config.daysOfMonth = customConfig.daysOfMonth;
+            config.dayOfMonth = customConfig.dayOfMonth;
+            config.weekOfMonth = customConfig.weekOfMonth;
+            config.monthsOfYear = customConfig.monthsOfYear;
+        } else if (pattern === 'custom') {
+            // Fallback if no custom config yet
             config.interval = interval;
             config.intervalUnit = intervalUnit;
         }
@@ -212,269 +284,260 @@ export function RecurrenceSettingsSheet({
     };
 
     const showDayPicker = pattern === 'weekly' || pattern === 'biweekly';
-    const showCustomInterval = pattern === 'custom';
 
     return (
-        <BottomSheet visible={visible} onClose={onClose} height={600}>
-            <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-                <HapticTouchable onPress={onClose}>
-                    <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
-                </HapticTouchable>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>Repeat</Text>
-                <HapticTouchable onPress={handleSave}>
-                    <Text style={[styles.saveButton, { color: colors.tint }]}>Done</Text>
-                </HapticTouchable>
-            </View>
-
-            <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
-                {/* Pattern Selection */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                        Frequency
-                    </Text>
-                    <View style={[styles.patternList, { backgroundColor: colors.cardBackground }]}>
-                        {PATTERN_OPTIONS.map((option, index) => (
-                            <React.Fragment key={option.value}>
-                                <HapticTouchable
-                                    style={styles.patternItem}
-                                    onPress={() => handlePatternSelect(option.value)}
-                                >
-                                    <View style={styles.patternItemLeft}>
-                                        <View style={[styles.patternIcon, { backgroundColor: colors.tint }]}>
-                                            <Ionicons
-                                                name={option.icon as any}
-                                                size={16}
-                                                color="#FFFFFF"
-                                            />
-                                        </View>
-                                        <Text style={[styles.patternLabel, { color: colors.text }]}>
-                                            {option.label}
-                                        </Text>
-                                        {option.isPremium && !isPremium && (
-                                            <View style={styles.premiumBadge}>
-                                                <Ionicons name="lock-closed" size={12} color="#FFD700" />
-                                            </View>
-                                        )}
-                                    </View>
-                                    {pattern === option.value ? (
-                                        <Ionicons name="checkmark" size={22} color={colors.tint} />
-                                    ) : option.isPremium && !isPremium ? (
-                                        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-                                    ) : null}
-                                </HapticTouchable>
-                                {index < PATTERN_OPTIONS.length - 1 && (
-                                    <View
-                                        style={[
-                                            styles.separator,
-                                            { backgroundColor: colors.separator },
-                                        ]}
-                                    />
-                                )}
-                            </React.Fragment>
-                        ))}
-                    </View>
-                </View>
-
-                {/* Day of Week Picker */}
-                {showDayPicker && (
-                    <View style={styles.section}>
-                        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                            On these days
-                        </Text>
-                        <View style={styles.daysContainer}>
-                            {DAY_LETTERS.map((letter, index) => (
-                                <HapticTouchable
-                                    key={index}
-                                    onPress={() => toggleDay(index)}
-                                    style={[
-                                        styles.dayButton,
-                                        {
-                                            backgroundColor: daysOfWeek.includes(index)
-                                                ? colors.tint
-                                                : colors.cardBackground,
-                                        },
-                                    ]}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.dayButtonText,
-                                            {
-                                                color: daysOfWeek.includes(index)
-                                                    ? '#FFFFFF'
-                                                    : colors.text,
-                                            },
-                                        ]}
-                                    >
-                                        {letter}
-                                    </Text>
-                                </HapticTouchable>
-                            ))}
+        <BottomSheet visible={visible} onClose={onClose} height={750}>
+            <View style={styles.pagesContainer}>
+                <Animated.View style={[styles.pagesRow, slideStyle]}>
+                    {/* Page 1: Main frequency list */}
+                    <View style={styles.page}>
+                        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+                            <HapticTouchable onPress={onClose}>
+                                <Text style={[styles.cancelButton, { color: colors.tint }]}>Cancel</Text>
+                            </HapticTouchable>
+                            <Text style={[styles.headerTitle, { color: colors.text }]}>Repeat</Text>
+                            <HapticTouchable onPress={handleSave}>
+                                <Text style={[styles.saveButton, { color: colors.tint }]}>Done</Text>
+                            </HapticTouchable>
                         </View>
-                        {!isPremium && pattern === 'weekly' && (
-                            <Text style={[styles.premiumHint, { color: colors.textSecondary }]}>
-                                <Ionicons name="lock-closed" size={11} color="#FFD700" /> Premium unlocks multiple days
-                            </Text>
-                        )}
-                    </View>
-                )}
 
-                {/* Custom Interval */}
-                {showCustomInterval && (
-                    <View style={styles.section}>
-                        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                            Interval
-                        </Text>
-                        <View style={[styles.customIntervalContainer, { backgroundColor: colors.cardBackground }]}>
-                            <Text style={[styles.customIntervalLabel, { color: colors.text }]}>
-                                Every
-                            </Text>
-                            <TextInput
-                                style={[styles.intervalInput, { color: colors.text, borderColor: colors.separator }]}
-                                value={String(interval)}
-                                onChangeText={(text) => setInterval(parseInt(text) || 1)}
-                                keyboardType="number-pad"
-                                selectTextOnFocus
-                            />
-                            <View style={styles.unitButtons}>
-                                {INTERVAL_UNITS.map((unit) => (
-                                    <HapticTouchable
-                                        key={unit.value}
-                                        style={[
-                                            styles.unitButton,
-                                            {
-                                                backgroundColor: intervalUnit === unit.value
-                                                    ? colors.tint
-                                                    : 'transparent',
-                                            },
-                                        ]}
-                                        onPress={() => {
-                                            haptics.light();
-                                            setIntervalUnit(unit.value);
-                                        }}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.unitButtonText,
-                                                {
-                                                    color: intervalUnit === unit.value
-                                                        ? '#FFFFFF'
-                                                        : colors.textSecondary,
-                                                },
-                                            ]}
-                                        >
-                                            {unit.label}
-                                        </Text>
-                                    </HapticTouchable>
-                                ))}
+                        <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
+                            {/* Pattern Selection */}
+                            <View style={styles.section}>
+                                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                                    Frequency
+                                </Text>
+                                <View style={[styles.patternList, { backgroundColor: colors.cardBackground }]}>
+                                    {PATTERN_OPTIONS.map((option, index) => (
+                                        <React.Fragment key={option.value}>
+                                            <HapticTouchable
+                                                style={styles.patternItem}
+                                                onPress={() => handlePatternSelect(option.value)}
+                                            >
+                                                <View style={styles.patternItemLeft}>
+                                                    <View style={[styles.patternIcon, { backgroundColor: colors.tint }]}>
+                                                        <Ionicons
+                                                            name={option.icon as any}
+                                                            size={16}
+                                                            color="#FFFFFF"
+                                                        />
+                                                    </View>
+                                                    <Text style={[styles.patternLabel, { color: colors.text }]}>
+                                                        {option.label}
+                                                    </Text>
+                                                    {option.isPremium && !isPremium && (
+                                                        <View style={styles.premiumBadge}>
+                                                            <Ionicons name="lock-closed" size={12} color="#FFD700" />
+                                                        </View>
+                                                    )}
+                                                </View>
+                                                {option.value === 'custom' ? (
+                                                    <Ionicons
+                                                        name="chevron-forward"
+                                                        size={18}
+                                                        color={pattern === 'custom' ? colors.tint : colors.textSecondary}
+                                                    />
+                                                ) : pattern === option.value ? (
+                                                    <Ionicons name="checkmark" size={22} color={colors.tint} />
+                                                ) : option.isPremium && !isPremium ? (
+                                                    <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                                ) : null}
+                                            </HapticTouchable>
+                                            {/* Show custom period description below the row */}
+                                            {option.value === 'custom' && pattern === 'custom' && customConfig && (
+                                                <HapticTouchable
+                                                    style={[styles.customDescriptionRow, { borderTopColor: colors.separator }]}
+                                                    onPress={() => handlePatternSelect('custom')}
+                                                >
+                                                    <Ionicons name="repeat" size={14} color={colors.tint} style={{ marginLeft: 56 }} />
+                                                    <Text style={[styles.customDescriptionText, { color: colors.tint }]} numberOfLines={2}>
+                                                        {getRecurrenceLabel(customConfig)}
+                                                    </Text>
+                                                </HapticTouchable>
+                                            )}
+                                            {index < PATTERN_OPTIONS.length - 1 && (
+                                                <View
+                                                    style={[
+                                                        styles.separator,
+                                                        { backgroundColor: colors.separator },
+                                                    ]}
+                                                />
+                                            )}
+                                        </React.Fragment>
+                                    ))}
+                                </View>
                             </View>
-                        </View>
-                    </View>
-                )}
 
-                {/* End Condition */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                        End Repeat
-                    </Text>
-                    <View style={[styles.endTypeList, { backgroundColor: colors.cardBackground }]}>
-                        {END_TYPE_OPTIONS.map((option, index) => (
-                            <React.Fragment key={option.value}>
-                                <HapticTouchable
-                                    style={styles.endTypeItem}
-                                    onPress={() => handleEndTypeChange(option.value)}
-                                >
-                                    <View style={styles.endTypeLabelContainer}>
-                                        <Text style={[styles.endTypeLabel, { color: colors.text }]}>
-                                            {option.label}
-                                        </Text>
-                                        {option.value !== 'never' && !isPremium && (
-                                            <View style={styles.premiumBadge}>
-                                                <Ionicons name="lock-closed" size={12} color="#FFD700" />
-                                            </View>
-                                        )}
-                                    </View>
-                                    <View style={styles.endTypeRight}>
-                                        {option.value === 'date' && endType === 'date' && (
-                                            <HapticTouchable onPress={toggleEndDatePicker}>
-                                                <Text style={[styles.endDateValue, { color: colors.tint }]}>
-                                                    {formatDate(endDate)}
+                            {/* Day of Week Picker */}
+                            {showDayPicker && (
+                                <View style={styles.section}>
+                                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                                        On these days
+                                    </Text>
+                                    <View style={styles.daysContainer}>
+                                        {DAY_LETTERS.map((letter, index) => (
+                                            <HapticTouchable
+                                                key={index}
+                                                onPress={() => toggleDay(index)}
+                                                style={[
+                                                    styles.dayButton,
+                                                    {
+                                                        backgroundColor: daysOfWeek.includes(index)
+                                                            ? colors.tint
+                                                            : colors.cardBackground,
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.dayButtonText,
+                                                        {
+                                                            color: daysOfWeek.includes(index)
+                                                                ? '#FFFFFF'
+                                                                : colors.text,
+                                                        },
+                                                    ]}
+                                                >
+                                                    {letter}
                                                 </Text>
                                             </HapticTouchable>
-                                        )}
-                                        {option.value === 'count' && endType === 'count' && (
-                                            <View style={styles.countInputContainer}>
-                                                <TextInput
-                                                    style={[styles.countInput, { color: colors.text, borderColor: colors.separator }]}
-                                                    value={String(endCount)}
-                                                    onChangeText={(text) => setEndCount(parseInt(text) || 1)}
-                                                    keyboardType="number-pad"
-                                                    selectTextOnFocus
-                                                />
-                                                <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
-                                                    times
-                                                </Text>
-                                            </View>
-                                        )}
-                                        {endType === option.value ? (
-                                            <Ionicons name="checkmark" size={22} color={colors.tint} />
-                                        ) : option.value !== 'never' && !isPremium ? (
-                                            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-                                        ) : null}
+                                        ))}
                                     </View>
-                                </HapticTouchable>
-                                {index < END_TYPE_OPTIONS.length - 1 && (
-                                    <View
-                                        style={[
-                                            styles.separator,
-                                            { backgroundColor: colors.separator },
-                                        ]}
-                                    />
+                                    {!isPremium && pattern === 'weekly' && (
+                                        <Text style={[styles.premiumHint, { color: colors.textSecondary }]}>
+                                            <Ionicons name="lock-closed" size={11} color="#FFD700" /> Premium unlocks multiple days
+                                        </Text>
+                                    )}
+                                </View>
+                            )}
+
+                            {/* End Condition */}
+                            <View style={styles.section}>
+                                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                                    End Repeat
+                                </Text>
+                                <View style={[styles.endTypeList, { backgroundColor: colors.cardBackground }]}>
+                                    {END_TYPE_OPTIONS.map((option, index) => (
+                                        <React.Fragment key={option.value}>
+                                            <HapticTouchable
+                                                style={styles.endTypeItem}
+                                                onPress={() => handleEndTypeChange(option.value)}
+                                            >
+                                                <View style={styles.endTypeLabelContainer}>
+                                                    <Text style={[styles.endTypeLabel, { color: colors.text }]}>
+                                                        {option.label}
+                                                    </Text>
+                                                    {option.value !== 'never' && !isPremium && (
+                                                        <View style={styles.premiumBadge}>
+                                                            <Ionicons name="lock-closed" size={12} color="#FFD700" />
+                                                        </View>
+                                                    )}
+                                                </View>
+                                                <View style={styles.endTypeRight}>
+                                                    {option.value === 'date' && endType === 'date' && (
+                                                        <HapticTouchable onPress={toggleEndDatePicker}>
+                                                            <Text style={[styles.endDateValue, { color: colors.tint }]}>
+                                                                {formatDate(endDate)}
+                                                            </Text>
+                                                        </HapticTouchable>
+                                                    )}
+                                                    {option.value === 'count' && endType === 'count' && (
+                                                        <View style={styles.countInputContainer}>
+                                                            <TextInput
+                                                                style={[styles.countInput, { color: colors.text, borderColor: colors.separator }]}
+                                                                value={String(endCount)}
+                                                                onChangeText={(text) => setEndCount(parseInt(text) || 1)}
+                                                                keyboardType="number-pad"
+                                                                selectTextOnFocus
+                                                            />
+                                                            <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
+                                                                times
+                                                            </Text>
+                                                        </View>
+                                                    )}
+                                                    {endType === option.value ? (
+                                                        <Ionicons name="checkmark" size={22} color={colors.tint} />
+                                                    ) : option.value !== 'never' && !isPremium ? (
+                                                        <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                                                    ) : null}
+                                                </View>
+                                            </HapticTouchable>
+                                            {index < END_TYPE_OPTIONS.length - 1 && (
+                                                <View
+                                                    style={[
+                                                        styles.separator,
+                                                        { backgroundColor: colors.separator },
+                                                    ]}
+                                                />
+                                            )}
+                                        </React.Fragment>
+                                    ))}
+                                </View>
+
+                                {/* End Date Picker */}
+                                {endType === 'date' && showEndDatePicker && (
+                                    <View style={[styles.datePickerContainer, { backgroundColor: colors.cardBackground }]}>
+                                        <DateTimePicker
+                                            value={endDate}
+                                            mode="date"
+                                            display="spinner"
+                                            onChange={(event, date) => date && setEndDate(date)}
+                                            minimumDate={new Date()}
+                                            textColor={colors.text}
+                                            style={styles.datePicker}
+                                        />
+                                    </View>
                                 )}
-                            </React.Fragment>
-                        ))}
+                            </View>
+
+                            {/* Preview */}
+                            <View style={styles.previewSection}>
+                                <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>
+                                    Summary
+                                </Text>
+                                <Text style={[styles.previewText, { color: colors.text }]}>
+                                    {getRecurrenceLabel(
+                                        pattern === 'custom' && customConfig
+                                            ? { ...customConfig, endType, endDate: endDate.getTime(), endCount }
+                                            : { pattern, daysOfWeek, endType, endDate: endDate.getTime(), endCount, interval, intervalUnit }
+                                    )}
+                                    {endType === 'date' ? ` until ${formatDate(endDate)}` : null}
+                                    {endType === 'count' ? ` for ${endCount} times` : null}
+                                </Text>
+                            </View>
+                        </ScrollView>
                     </View>
 
-                    {/* End Date Picker */}
-                    {endType === 'date' && showEndDatePicker && (
-                        <View style={[styles.datePickerContainer, { backgroundColor: colors.cardBackground }]}>
-                            <DateTimePicker
-                                value={endDate}
-                                mode="date"
-                                display="spinner"
-                                onChange={(event, date) => date && setEndDate(date)}
-                                minimumDate={new Date()}
-                                textColor={colors.text}
-                                style={styles.datePicker}
+                    {/* Page 2: Custom configuration */}
+                    <View style={styles.page}>
+                        {showCustomPage ? (
+                            <CustomRecurrencePage
+                                initialConfig={customConfig}
+                                onBack={handleCustomBack}
+                                onDone={handleCustomDone}
                             />
-                        </View>
-                    )}
-                </View>
-
-                {/* Preview */}
-                <View style={styles.previewSection}>
-                    <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>
-                        Summary
-                    </Text>
-                    <Text style={[styles.previewText, { color: colors.text }]}>
-                        {getRecurrenceLabel({
-                            pattern,
-                            daysOfWeek,
-                            endType,
-                            endDate: endDate.getTime(),
-                            endCount,
-                            interval,
-                            intervalUnit,
-                        })}
-                        {endType === 'date' && ` until ${formatDate(endDate)}`}
-                        {endType === 'count' && ` for ${endCount} times`}
-                    </Text>
-                </View>
-            </ScrollView>
+                        ) : null}
+                    </View>
+                </Animated.View>
+            </View>
         </BottomSheet>
     );
 }
 
 const styles = StyleSheet.create({
+    pagesContainer: {
+        flex: 1,
+        overflow: 'hidden',
+    },
+    pagesRow: {
+        flexDirection: 'row',
+        flex: 1,
+        width: SCREEN_WIDTH * 2,
+    },
+    page: {
+        width: SCREEN_WIDTH,
+        flex: 1,
+    },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -524,6 +587,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
+        flex: 1,
     },
     patternIcon: {
         width: 28,
@@ -541,6 +605,20 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         paddingHorizontal: 6,
         paddingVertical: 2,
+    },
+    customDescriptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 8,
+        paddingRight: 16,
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    customDescriptionText: {
+        fontSize: 14,
+        fontWeight: '500',
+        flex: 1,
+        lineHeight: 20,
     },
     separator: {
         height: StyleSheet.hairlineWidth,
@@ -566,37 +644,6 @@ const styles = StyleSheet.create({
     dayButtonText: {
         fontSize: 15,
         fontWeight: '600',
-    },
-    customIntervalContainer: {
-        borderRadius: 12,
-        padding: 16,
-        gap: 12,
-    },
-    customIntervalLabel: {
-        fontSize: 17,
-    },
-    intervalInput: {
-        fontSize: 24,
-        fontWeight: '600',
-        textAlign: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        borderWidth: 1,
-        borderRadius: 10,
-    },
-    unitButtons: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    unitButton: {
-        flex: 1,
-        paddingVertical: 10,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    unitButtonText: {
-        fontSize: 14,
-        fontWeight: '500',
     },
     endTypeList: {
         borderRadius: 12,

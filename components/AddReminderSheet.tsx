@@ -358,11 +358,13 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     {recurrenceEnabled && recurrence ? (
                         <HapticTouchable
                             onPress={() => setShowRecurrenceSheet(true)}
-                            style={styles.recurrenceLabelContainer}
+                            style={[styles.recurrenceRow, { backgroundColor: colors.surfaceSecondary }]}
                         >
-                            <Text style={[styles.recurrenceLabel, { color: colors.textSecondary }]}>
+                            <Ionicons name="repeat" size={18} color={colors.tint} />
+                            <Text style={[styles.recurrenceRowText, { color: colors.text }]} numberOfLines={2}>
                                 {getRecurrenceLabel(recurrence)}
                             </Text>
+                            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                         </HapticTouchable>
                     ) : null}
                 </View>
@@ -551,11 +553,21 @@ const styles = StyleSheet.create({
         fontSize: 17,
         fontWeight: '600',
     },
-    recurrenceLabelContainer: {
-        marginTop: 8,
+    recurrenceRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginTop: 10,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 12,
+        borderCurve: 'continuous',
     },
-    recurrenceLabel: {
+    recurrenceRowText: {
+        flex: 1,
         fontSize: 15,
+        fontWeight: '500',
+        lineHeight: 20,
     },
 
     // Priority pills

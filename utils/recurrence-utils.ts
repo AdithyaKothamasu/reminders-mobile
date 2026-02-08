@@ -79,6 +79,39 @@ export function formatDays(days?: number[]): string {
     return days.map(d => DAY_NAMES[d]).join(", ");
 }
 
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const ORDINAL_LABELS: Record<number, string> = {
+    1: "first",
+    2: "second",
+    3: "third",
+    4: "fourth",
+    [-1]: "last",
+};
+
+/**
+ * Format month indices (1-12) to readable abbreviations
+ */
+export function formatMonths(months?: number[]): string {
+    if (!months || months.length === 0) return "";
+    return months.map(m => MONTH_ABBR[m - 1]).join(", ");
+}
+
+/**
+ * Format day-of-month numbers with ordinal suffix
+ */
+export function formatDaysOfMonth(days?: number[]): string {
+    if (!days || days.length === 0) return "";
+    return days.map(d => getOrdinal(d)).join(", ");
+}
+
+/**
+ * Get ordinal position label (first, second, etc.)
+ */
+export function getOrdinalLabel(week: number): string {
+    return ORDINAL_LABELS[week] || `${getOrdinal(week)}`;
+}
+
 /**
  * Get human-readable label for recurrence config
  */
@@ -108,13 +141,54 @@ export function getRecurrenceLabel(recurrence: RecurrenceConfig | null | undefin
         case "yearly":
             return "Yearly";
         case "custom":
-            const interval = recurrence.interval || 1;
-            const unit = recurrence.intervalUnit || "day";
-            const plural = interval > 1 ? "s" : "";
-            return `Every ${interval} ${unit}${plural}`;
+            return getCustomRecurrenceLabel(recurrence);
         default:
             return "Custom";
     }
+}
+
+/**
+ * Build detailed label for custom recurrence configs
+ */
+function getCustomRecurrenceLabel(recurrence: RecurrenceConfig): string {
+    const interval = recurrence.interval || 1;
+    const unit = recurrence.intervalUnit || "day";
+    const plural = interval > 1 ? "s" : "";
+
+    const parts: string[] = [];
+
+    // Base: "Every N unit(s)"
+    if (interval === 1 && unit === "hour") {
+        parts.push("Every hour");
+    } else if (interval === 1) {
+        parts.push(`Every ${unit}`);
+    } else {
+        parts.push(`Every ${interval} ${unit}${plural}`);
+    }
+
+    // Weekly with days
+    if (unit === "week" && recurrence.daysOfWeek && recurrence.daysOfWeek.length > 0) {
+        parts.push(`on ${formatDays(recurrence.daysOfWeek)}`);
+    }
+
+    // Monthly with ordinal (e.g., "on the first Monday") -- check first as it's more specific
+    if (unit === "month" && recurrence.weekOfMonth != null) {
+        // dayOfMonth here is overloaded as day-of-week index for ordinal mode
+        const weekLabel = getOrdinalLabel(recurrence.weekOfMonth);
+        const dayLabel = recurrence.dayOfMonth != null ? (DAY_NAMES[recurrence.dayOfMonth] || "") : "";
+        parts.push(`on the ${weekLabel} ${dayLabel}`.trim());
+    }
+    // Monthly with specific days (only if no ordinal set)
+    else if (unit === "month" && recurrence.daysOfMonth && recurrence.daysOfMonth.length > 0) {
+        parts.push(`on the ${formatDaysOfMonth(recurrence.daysOfMonth)}`);
+    }
+
+    // Yearly with months
+    if (unit === "year" && recurrence.monthsOfYear && recurrence.monthsOfYear.length > 0) {
+        parts.push(`in ${formatMonths(recurrence.monthsOfYear)}`);
+    }
+
+    return parts.join(" ");
 }
 
 /**
@@ -148,7 +222,7 @@ export function getDefaultRecurrence(pattern: RecurrencePattern): RecurrenceConf
         case "yearly":
             return { pattern: "yearly", endType: "never" };
         case "custom":
-            return { pattern: "custom", interval: 1, intervalUnit: "day", endType: "never" };
+            return { pattern: "custom", interval: 1, intervalUnit: "day", endType: "never", daysOfWeek: [dayOfWeek], daysOfMonth: [dayOfMonth], monthsOfYear: [today.getMonth() + 1] };
         default:
             return { pattern: "daily", endType: "never" };
     }
