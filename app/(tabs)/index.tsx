@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   StyleSheet,
   Text,
   View,
@@ -12,6 +11,7 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddButton } from '../../components/AddButton';
 import { DockBar, DockCategory } from '../../components/DockBar';
+import { AnchorPosition, FilterDropdown } from '../../components/FilterDropdown';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, Tag } from '../../components/ReminderItem';
@@ -19,6 +19,7 @@ import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useAddReminder } from '../../hooks/useAddReminder';
+import { useDockSettings } from '../../hooks/useDockSettings';
 import { useReminders } from '../../hooks/useReminders';
 import { useTags } from '../../hooks/useTags';
 
@@ -30,6 +31,15 @@ const CATEGORY_TITLES: Record<DockCategory, string> = {
   recurring: 'Recurring',
   completed: 'Completed',
 };
+
+// Category items for the FilterDropdown
+const FILTER_CATEGORIES: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'all', label: 'All', icon: 'grid-outline' },
+  { id: 'today', label: 'Today', icon: 'sunny-outline' },
+  { id: 'scheduled', label: 'Scheduled', icon: 'calendar-outline' },
+  { id: 'recurring', label: 'Recurring', icon: 'repeat-outline' },
+  { id: 'completed', label: 'Completed', icon: 'checkmark-circle-outline' },
+];
 
 // Timeline-style reminder item matching HTML design
 function TimelineReminderItem({
@@ -170,10 +180,16 @@ export default function RemindersScreen() {
   const { openAddSheet, isAddingReminder } = useAddReminder();
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
   const { tags } = useTags();
+  const { showTagsInDock } = useDockSettings();
 
   // Dock state
   const [activeCategory, setActiveCategory] = useState<DockCategory | null>('all');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+
+  // Filter dropdown state
+  const filterButtonRef = useRef<View>(null);
+  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [filterAnchor, setFilterAnchor] = useState<AnchorPosition>({ x: 0, y: 0, width: 0, height: 0 });
 
   // Detail/Edit state
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
@@ -186,15 +202,11 @@ export default function RemindersScreen() {
   }, []);
 
   const handleFilterPress = useCallback(() => {
-    Alert.alert('Filter reminders', 'Choose a reminder category', [
-      { text: 'All', onPress: () => handleCategoryChange('all') },
-      { text: 'Today', onPress: () => handleCategoryChange('today') },
-      { text: 'Scheduled', onPress: () => handleCategoryChange('scheduled') },
-      { text: 'Recurring', onPress: () => handleCategoryChange('recurring') },
-      { text: 'Completed', onPress: () => handleCategoryChange('completed') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }, [handleCategoryChange]);
+    filterButtonRef.current?.measureInWindow((x, y, width, height) => {
+      setFilterAnchor({ x, y, width, height });
+      setShowFilterDropdown(true);
+    });
+  }, []);
 
   // Tag toggle handler - clears category (filters from ALL reminders)
   const handleTagToggle = useCallback((tagId: string) => {
@@ -202,6 +214,11 @@ export default function RemindersScreen() {
     setSelectedTagIds((prev) =>
       prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
     );
+  }, []);
+
+  const handleClearTags = useCallback(() => {
+    setSelectedTagIds([]);
+    setActiveCategory('all');
   }, []);
 
   // Filtering logic
@@ -366,20 +383,32 @@ export default function RemindersScreen() {
 
         <View style={styles.headerTitleRow}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <HapticTouchable
-            style={[styles.filterButton, {
-              borderColor: colors.border,
-              backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
-            }]}
-            activeOpacity={0.7}
-            onPress={handleFilterPress}
-            accessibilityRole="button"
-            accessibilityLabel="Open filters"
-            accessibilityHint="Opens reminder filtering options"
-          >
-            <Text style={[styles.filterButtonText, { color: colors.textSecondary }]}>Filter</Text>
-            <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
-          </HapticTouchable>
+          <View ref={filterButtonRef} collapsable={false}>
+            <HapticTouchable
+              style={[styles.filterButton, {
+                borderColor: !showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.border,
+                backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
+              }]}
+              activeOpacity={0.7}
+              onPress={handleFilterPress}
+              accessibilityRole="button"
+              accessibilityLabel="Open filters"
+              accessibilityHint="Opens reminder filtering options"
+            >
+              <Text style={[styles.filterButtonText, {
+                color: !showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.textSecondary,
+              }]}>
+                {!showTagsInDock && selectedTagIds.length > 0
+                  ? `Filter (${selectedTagIds.length})`
+                  : 'Filter'}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={12}
+                color={!showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.textSecondary}
+              />
+            </HapticTouchable>
+          </View>
         </View>
       </View>
 
@@ -424,7 +453,32 @@ export default function RemindersScreen() {
         tags={tags}
         onCategoryChange={handleCategoryChange}
         onTagToggle={handleTagToggle}
+        showTags={showTagsInDock}
       />
+
+      {/* Filter Dropdown */}
+      {showTagsInDock ? (
+        <FilterDropdown
+          visible={showFilterDropdown}
+          onClose={() => setShowFilterDropdown(false)}
+          anchorPosition={filterAnchor}
+          mode="category"
+          categories={FILTER_CATEGORIES}
+          activeCategory={activeCategory}
+          onCategorySelect={(id) => handleCategoryChange(id as DockCategory)}
+        />
+      ) : (
+        <FilterDropdown
+          visible={showFilterDropdown}
+          onClose={() => setShowFilterDropdown(false)}
+          anchorPosition={filterAnchor}
+          mode="tag"
+          tags={tags}
+          selectedTagIds={selectedTagIds}
+          onTagToggle={handleTagToggle}
+          onClearTags={handleClearTags}
+        />
+      )}
 
       {/* Reminder Detail Sheet */}
       <ReminderDetailSheet

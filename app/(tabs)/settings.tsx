@@ -22,6 +22,7 @@ import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { LoadingDots } from '../../components/ui/LoadingDots';
 import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
+import { useDockSettings } from '../../hooks/useDockSettings';
 import { ENTITLEMENT_ID } from '../../lib/revenuecat';
 
 export default function SettingsScreen() {
@@ -37,6 +38,7 @@ export default function SettingsScreen() {
         isDebugPremium,
         setDebugPremium,
     } = useSubscriptionContext();
+    const { showTagsInDock, setShowTagsInDock } = useDockSettings();
     const [showPaywall, setShowPaywall] = useState(false);
     const [showCustomerCenter, setShowCustomerCenter] = useState(false);
     const [showSnoozeSettings, setShowSnoozeSettings] = useState(false);
@@ -178,6 +180,27 @@ export default function SettingsScreen() {
                         )}
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                     </HapticTouchable>
+
+                    <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+
+                    <View style={styles.row}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#10b981' }]}>
+                            <Ionicons name="pricetag" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>Tags in Dock</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Show tag filters in the dock bar</Text>
+                        </View>
+                        <Switch
+                            value={showTagsInDock}
+                            onValueChange={setShowTagsInDock}
+                            trackColor={{
+                                false: isDark ? '#38383A' : '#e5e7eb',
+                                true: isDark ? '#FFFFFF' : '#18181b',
+                            }}
+                            thumbColor={isDark && showTagsInDock ? '#18181b' : '#FFFFFF'}
+                        />
+                    </View>
                 </View>
 
                 {/* Support Section */}

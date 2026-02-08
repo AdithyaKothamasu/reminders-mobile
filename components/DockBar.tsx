@@ -41,6 +41,8 @@ interface DockBarProps {
     onCategoryChange: (category: DockCategory) => void;
     onTagToggle: (tagId: string) => void;
     onAddTag?: () => void;
+    /** When false, the tag section (divider, tag buttons, add-tag) is hidden. Defaults to true. */
+    showTags?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export function DockBar({
     onCategoryChange,
     onTagToggle,
     onAddTag,
+    showTags = true,
 }: DockBarProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
@@ -87,7 +90,7 @@ export function DockBar({
     const scrollRef = useRef<ScrollView>(null);
     const scrollOffsetRef = useRef(0);
     const scrollWidthRef = useRef(0);
-    const hasTags = tags.length > 0 || !!onAddTag;
+    const hasTags = showTags && (tags.length > 0 || !!onAddTag);
 
     // Track scroll position via ref (no re-renders)
     const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -224,7 +227,7 @@ export function DockBar({
                     })}
 
                     {/* Divider between categories and tags */}
-                    {hasTags ? (
+                    {showTags && hasTags ? (
                         <View style={[styles.divider, {
                             backgroundColor: isDark
                                 ? 'rgba(255,255,255,0.1)'
@@ -233,7 +236,7 @@ export function DockBar({
                     ) : null}
 
                     {/* Tag buttons with their own icons */}
-                    {tags.map((tag, tagIndex) => {
+                    {showTags && tags.map((tag, tagIndex) => {
                         const isActive = selectedTags.includes(tag._id);
                         const iconName = getTagIconName(tag, isActive);
                         return (
@@ -267,7 +270,7 @@ export function DockBar({
                     )})}
 
                     {/* Add tag button */}
-                    {onAddTag ? (
+                    {showTags && onAddTag ? (
                         <Pressable
                             style={({ pressed }) => [
                                 styles.addTagButton,

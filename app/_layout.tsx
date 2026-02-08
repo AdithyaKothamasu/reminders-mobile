@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import { LoadingDots } from '../components/ui/LoadingDots';
+import { DockSettingsProvider } from '../hooks/useDockSettings';
 import { useNotificationActions } from '../hooks/useNotificationActions';
 import { ToastProvider } from '../hooks/useToast';
 import { requestNotificationPermissions } from '../lib/notifications';
@@ -111,10 +112,12 @@ export default function RootLayout() {
       <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <SubscriptionProvider>
-            <ToastProvider>
-              <InitialLayout />
-              <StatusBar style="auto" />
-            </ToastProvider>
+            <DockSettingsProvider>
+              <ToastProvider>
+                <InitialLayout />
+                <StatusBar style="auto" />
+              </ToastProvider>
+            </DockSettingsProvider>
           </SubscriptionProvider>
         </ThemeProvider>
       </ConvexAuthProvider>
