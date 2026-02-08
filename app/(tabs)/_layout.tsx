@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AddReminderSheet } from '../../components/AddReminderSheet';
@@ -39,27 +39,22 @@ function TabLayoutContent() {
 
   return (
     <View style={styles.container}>
-      <Tabs
+      <Stack
         screenOptions={{
           headerShown: false,
           animation: 'fade',
-          tabBarStyle: { display: 'none' }, // Hide the native tab bar completely
         }}
       >
-        <Tabs.Screen name="index" />
-        <Tabs.Screen
-          name="completed"
-          options={{
-            href: null, // Hide from tab bar - now accessible via dock category
-          }}
-        />
-        <Tabs.Screen
+        <Stack.Screen name="index" />
+        <Stack.Screen name="completed" />
+        <Stack.Screen
           name="settings"
           options={{
-            href: null, // Hide from tab bar - accessed via header icon
+            animation: 'slide_from_right',
+            gestureEnabled: true,
           }}
         />
-      </Tabs>
+      </Stack>
 
       <AddReminderSheet
         visible={isAddingReminder}

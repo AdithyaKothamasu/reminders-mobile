@@ -377,7 +377,7 @@ export default function RemindersScreen() {
             accessibilityRole="button"
             accessibilityLabel="Open settings"
           >
-            <Ionicons name="options-outline" size={20} color={colors.textSecondary} />
+            <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
           </HapticTouchable>
         </View>
 
