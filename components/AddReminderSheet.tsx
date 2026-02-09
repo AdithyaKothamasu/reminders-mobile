@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Keyboard,
     LayoutAnimation,
@@ -19,11 +19,16 @@ import {
 import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { useColorScheme } from '../hooks/use-color-scheme';
-import { LocalSubtask } from '../hooks/useSubtasks';
+import { useTags } from '../hooks/useTags';
+import { generateLocalSubtaskId, LocalSubtask } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
-import { getRecurrenceLabel } from '../utils/recurrence-utils';
+import {
+    ParseConfidence,
+    parseNaturalLanguageReminder,
+} from '../utils/natural-language-reminder';
+import { getRecurrenceLabel, isPremiumRecurrence } from '../utils/recurrence-utils';
 import { CalendarPickerModal } from './CalendarPickerModal';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
 import { useSubscriptionContext } from './SubscriptionProvider';
@@ -58,12 +63,62 @@ const priorityOptions: { value: PriorityLevel; label: string }[] = [
     { value: 'urgent', label: 'Urgent' },
 ];
 
+const PARSE_DEBOUNCE_MS = 350;
+
+type EditableField =
+    | 'title'
+    | 'notes'
+    | 'dueAt'
+    | 'priority'
+    | 'recurrence'
+    | 'tagIds'
+    | 'subtasks';
+
+type FieldLocks = Record<EditableField, boolean>;
+
+const INITIAL_FIELD_LOCKS: FieldLocks = {
+    title: false,
+    notes: false,
+    dueAt: false,
+    priority: false,
+    recurrence: false,
+    tagIds: false,
+    subtasks: false,
+};
+
+function buildParseFeedback(
+    confidence: ParseConfidence | null,
+    appliedFieldCount: number,
+    warningCount: number
+): string | null {
+    if (!confidence || appliedFieldCount === 0) {
+        return null;
+    }
+
+    const confidenceLabel = confidence === 'high'
+        ? 'High confidence'
+        : confidence === 'medium'
+            ? 'Medium confidence'
+            : 'Low confidence';
+
+    const warningSuffix = warningCount > 0
+        ? ` with ${warningCount} warning${warningCount > 1 ? 's' : ''}`
+        : '';
+
+    return `${confidenceLabel} parse: updated ${appliedFieldCount} field${appliedFieldCount > 1 ? 's' : ''}${warningSuffix}.`;
+}
+
+function normalizeInputForField(value: string): string {
+    return value.replace(/\s+/g, ' ').trimStart();
+}
+
 export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetProps) {
     const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
 
     const { isPremium } = useSubscriptionContext();
+    const { tags } = useTags();
     const scrollRef = useRef<ScrollView>(null);
     const [scrollKey, setScrollKey] = useState(0);
 
@@ -96,6 +151,107 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     // Tags & Subtasks
     const [selectedTagIds, setSelectedTagIds] = useState<Id<'tags'>[]>([]);
     const [subtasks, setSubtasks] = useState<LocalSubtask[]>([]);
+
+    // Natural language + voice state
+    const [naturalLanguageInput, setNaturalLanguageInput] = useState('');
+    const [parseConfidence, setParseConfidence] = useState<ParseConfidence | null>(null);
+    const [parseWarnings, setParseWarnings] = useState<string[]>([]);
+    const [parseFeedback, setParseFeedback] = useState<string | null>(null);
+    const [fieldLocks, setFieldLocks] = useState<FieldLocks>(INITIAL_FIELD_LOCKS);
+
+    const lockField = useCallback((field: EditableField) => {
+        setFieldLocks((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+    }, []);
+
+    const applyParsedFields = useCallback(
+        (parsed: ReturnType<typeof parseNaturalLanguageReminder>): number => {
+            let appliedFieldCount = 0;
+
+            if (!fieldLocks.title && parsed.title) {
+                setTitle(parsed.title);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.notes && parsed.notes) {
+                setNotes(parsed.notes);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.dueAt && parsed.dueAt) {
+                const parsedDate = new Date(parsed.dueAt);
+                setDueDate(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate()));
+                setDueTime(parsed.hasExplicitTime ? parsedDate : null);
+                setShowTimePicker(false);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.priority && parsed.priority) {
+                setPriority(parsed.priority);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.recurrence && parsed.recurrence && (isPremium || !isPremiumRecurrence(parsed.recurrence))) {
+                setRecurrence(parsed.recurrence);
+                setRecurrenceEnabled(true);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.tagIds && parsed.tagIds && parsed.tagIds.length > 0) {
+                setSelectedTagIds(parsed.tagIds);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.subtasks && parsed.subtasks && parsed.subtasks.length > 0) {
+                setSubtasks(parsed.subtasks.map((subtask) => ({
+                    id: generateLocalSubtaskId(),
+                    title: subtask.title,
+                    isCompleted: subtask.isCompleted,
+                })));
+                appliedFieldCount += 1;
+            }
+
+            return appliedFieldCount;
+        },
+        [fieldLocks, isPremium]
+    );
+
+    const activeNaturalLanguageInput = naturalLanguageInput.trim();
+
+    useEffect(() => {
+        if (!activeNaturalLanguageInput) {
+            setParseConfidence(null);
+            setParseWarnings([]);
+            setParseFeedback(null);
+            return;
+        }
+
+        const timeout = setTimeout(() => {
+            const parsed = parseNaturalLanguageReminder(activeNaturalLanguageInput, {
+                tags,
+            });
+
+            const warnings = [...parsed.warnings];
+
+            if (
+                parsed.recurrence &&
+                !isPremium &&
+                isPremiumRecurrence(parsed.recurrence)
+            ) {
+                warnings.push('Parsed recurrence requires Premium. Upgrade to enable this pattern.');
+            }
+
+            const appliedFieldCount = applyParsedFields(parsed);
+            setParseConfidence(parsed.confidence);
+            setParseWarnings(warnings);
+            setParseFeedback(buildParseFeedback(parsed.confidence, appliedFieldCount, warnings.length));
+        }, PARSE_DEBOUNCE_MS);
+
+        return () => clearTimeout(timeout);
+    }, [activeNaturalLanguageInput, applyParsedFields, isPremium, tags]);
+
+    const handleNaturalLanguageChange = (value: string) => {
+        setNaturalLanguageInput(normalizeInputForField(value));
+    };
 
     // --- Date helpers ---
     const formatDateForCalendar = (date: Date): string => {
@@ -133,6 +289,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     const handleCalendarSelect = (dateString: string) => {
         const selectedDate = parseDateFromCalendar(dateString);
+        lockField('dueAt');
         setDueDate(selectedDate);
         setShowCalendar(false);
     };
@@ -153,12 +310,14 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     const handleTimeChange = (_event: unknown, selectedDate?: Date) => {
         if (selectedDate) {
+            lockField('dueAt');
             setDueTime(selectedDate);
         }
     };
 
     const handleRecurrenceToggle = (value: boolean) => {
         haptics.selection();
+        lockField('recurrence');
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setRecurrenceEnabled(value);
 
@@ -170,6 +329,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     };
 
     const handleRecurrenceSave = (config: RecurrenceConfig) => {
+        lockField('recurrence');
         setRecurrence(config);
         setRecurrenceEnabled(true);
         setShowRecurrenceSheet(false);
@@ -228,6 +388,11 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setShowRecurrenceSheet(false);
         setSelectedTagIds([]);
         setSubtasks([]);
+        setNaturalLanguageInput('');
+        setParseConfidence(null);
+        setParseWarnings([]);
+        setParseFeedback(null);
+        setFieldLocks(INITIAL_FIELD_LOCKS);
     };
 
     const handleClose = () => {
@@ -235,7 +400,22 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         onClose();
     };
 
+    const handleTagsChange = (tagIds: Id<'tags'>[]) => {
+        lockField('tagIds');
+        setSelectedTagIds(tagIds);
+    };
+
+    const handleSubtasksChange = (updatedSubtasks: LocalSubtask[]) => {
+        lockField('subtasks');
+        setSubtasks(updatedSubtasks);
+    };
+
     const todayString = formatDateForCalendar(new Date());
+    const parseFeedbackColor = parseConfidence === 'high'
+        ? colors.success
+        : parseConfidence === 'medium'
+            ? colors.textSecondary
+            : '#D97706';
 
     return (
         <BottomSheet visible={visible} onClose={handleClose} backgroundColor={colors.cardBackground}>
@@ -271,13 +451,54 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 automaticallyAdjustKeyboardInsets
                 scrollEventThrottle={16}
             >
+                {/* Natural Language Input */}
+                <View style={styles.section}>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                        NATURAL LANGUAGE
+                    </Text>
+
+                    <TextInput
+                        style={[
+                            styles.naturalLanguageInput,
+                            {
+                                color: colors.text,
+                                borderColor: colors.border,
+                                backgroundColor: colors.surfaceSecondary,
+                            },
+                        ]}
+                        placeholder="Type or speak, e.g. Pay rent tomorrow at 9 AM high priority #finance"
+                        placeholderTextColor={colors.textTertiary}
+                        value={naturalLanguageInput}
+                        onChangeText={handleNaturalLanguageChange}
+                        multiline
+                        numberOfLines={2}
+                        textAlignVertical="top"
+                        selectionColor={colors.tint}
+                    />
+
+                    {parseFeedback ? (
+                        <Text style={[styles.nlMetaText, { color: parseFeedbackColor }]}>
+                            {parseFeedback}
+                        </Text>
+                    ) : null}
+
+                    {parseWarnings.length > 0 ? (
+                        <Text style={[styles.nlMetaText, { color: '#B45309' }]}>
+                            {parseWarnings[0]}
+                        </Text>
+                    ) : null}
+                </View>
+
                 {/* Title Input */}
                 <TextInput
                     style={[styles.titleInput, { color: colors.text }]}
                     placeholder="Title"
                     placeholderTextColor={colors.textTertiary}
                     value={title}
-                    onChangeText={setTitle}
+                    onChangeText={(value) => {
+                        lockField('title');
+                        setTitle(value);
+                    }}
                     autoFocus
                     selectionColor={colors.tint}
                 />
@@ -288,7 +509,10 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     placeholder="Notes"
                     placeholderTextColor={colors.textTertiary}
                     value={notes}
-                    onChangeText={setNotes}
+                    onChangeText={(value) => {
+                        lockField('notes');
+                        setNotes(value);
+                    }}
                     multiline
                     numberOfLines={2}
                     selectionColor={colors.tint}
@@ -388,6 +612,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                     ]}
                                     onPress={() => {
                                         haptics.light();
+                                        lockField('priority');
                                         setPriority(option.value);
                                     }}
                                 >
@@ -410,7 +635,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <TagSelector
                             selectedTagIds={selectedTagIds}
-                            onTagsChange={setSelectedTagIds}
+                            onTagsChange={handleTagsChange}
                         />
                     </View>
                 </View>
@@ -422,7 +647,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                         <SubtaskList
                             mode="local"
                             subtasks={subtasks}
-                            onSubtasksChange={setSubtasks}
+                            onSubtasksChange={handleSubtasksChange}
                         />
                     </View>
                 </View>
@@ -509,6 +734,22 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         letterSpacing: 0.3,
         marginBottom: 12,
+    },
+    naturalLanguageInput: {
+        fontSize: 15,
+        minHeight: 70,
+        borderRadius: 12,
+        borderCurve: 'continuous',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderWidth: StyleSheet.hairlineWidth,
+        textAlignVertical: 'top',
+    },
+    nlMetaText: {
+        marginTop: 6,
+        fontSize: 12,
+        fontWeight: '500',
+        lineHeight: 16,
     },
 
     // WHEN pills
