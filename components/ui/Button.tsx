@@ -6,6 +6,8 @@ import {
     TextStyle,
     ViewStyle,
 } from 'react-native';
+import { Colors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { HapticTouchable } from './HapticTouchable';
 import { LoadingDots } from './LoadingDots';
 
@@ -30,21 +32,62 @@ export function Button({
     style,
     textStyle,
 }: ButtonProps) {
-    const buttonStyle = [
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+
+    // Dynamic colors based on theme
+    const variantStyles = {
+        primary: {
+            container: {
+                backgroundColor: isDark ? colors.text : colors.textInverse === '#FFFFFF' ? '#18181b' : colors.text,
+            },
+            text: {
+                color: isDark ? colors.textInverse : '#FFFFFF',
+            },
+            loadingDotColor: isDark ? colors.textInverse : '#FFFFFF',
+        },
+        secondary: {
+            container: {
+                backgroundColor: 'transparent',
+                borderWidth: 1.5,
+                borderColor: colors.border,
+            },
+            text: {
+                color: colors.text,
+            },
+            loadingDotColor: colors.text,
+        },
+        destructive: {
+            container: {
+                backgroundColor: colors.destructiveBackground,
+                borderWidth: 1,
+                borderColor: colors.destructiveBorder,
+            },
+            text: {
+                color: colors.destructive,
+            },
+            loadingDotColor: colors.destructive,
+        },
+    };
+
+    const currentVariant = variantStyles[variant];
+
+    const buttonStyle: ViewStyle[] = [
         styles.button,
         styles[`button_${size}`],
-        styles[`button_${variant}`],
+        currentVariant.container as ViewStyle,
         disabled && styles.button_disabled,
         style,
-    ];
+    ].filter(Boolean) as ViewStyle[];
 
-    const textStyles = [
+    const textStyles: TextStyle[] = [
         styles.text,
         styles[`text_${size}`],
-        styles[`text_${variant}`],
+        currentVariant.text as TextStyle,
         disabled && styles.text_disabled,
         textStyle,
-    ];
+    ].filter(Boolean) as TextStyle[];
 
     return (
         <HapticTouchable
@@ -56,7 +99,7 @@ export function Button({
         >
             {loading ? (
                 <LoadingDots
-                    color={variant === 'secondary' ? '#18181b' : '#FFFFFF'}
+                    color={currentVariant.loadingDotColor}
                     size={6}
                     dotSpacing={6}
                 />
@@ -96,19 +139,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 24,
         paddingVertical: 16,
     },
-    button_primary: {
-        backgroundColor: '#18181b',
-    },
-    button_secondary: {
-        backgroundColor: 'transparent',
-        borderWidth: 1.5,
-        borderColor: '#e5e7eb',
-    },
-    button_destructive: {
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fecaca',
-    },
     button_disabled: {
         opacity: 0.4,
     },
@@ -124,16 +154,8 @@ const styles = StyleSheet.create({
     text_large: {
         fontSize: 17,
     },
-    text_primary: {
-        color: '#FFFFFF',
-    },
-    text_secondary: {
-        color: '#18181b',
-    },
-    text_destructive: {
-        color: '#dc2626',
-    },
     text_disabled: {
         opacity: 0.5,
     },
 });
+

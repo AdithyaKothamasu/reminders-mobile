@@ -21,27 +21,72 @@ import Animated, {
     withTiming
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors as AppColors, PriorityColors, ListColors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
 import { haptics } from '../../utils/haptics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
-// Color palette - Minimal dark theme
-const COLORS = {
-    background: '#191919',
-    cardDark: '#202020',
-    cardMid: '#232323',
-    card: '#252525',
-    white: '#FFFFFF',
-    textPrimary: '#FFFFFF',
-    textSecondary: '#A3A3A3',
-    textMuted: '#737373',
-    border: 'rgba(255, 255, 255, 0.08)',
-    borderLight: 'rgba(255, 255, 255, 0.10)',
-    priorityRed: '#EF4444',
-    healthBlue: '#3B82F6',
-    deepWorkPurple: '#A855F7',
+type WelcomeColors = {
+    background: string;
+    cardDark: string;
+    cardMid: string;
+    card: string;
+    white: string;
+    textPrimary: string;
+    textSecondary: string;
+    textMuted: string;
+    border: string;
+    borderLight: string;
+    priorityRed: string;
+    healthBlue: string;
+    deepWorkPurple: string;
 };
+
+// Dynamic color getter based on color scheme
+// Light mode: Premium, refined aesthetic with warm whites and sharp contrast
+// Dark mode: Deep blacks with subtle surfaces
+function getColors(isDark: boolean): WelcomeColors {
+    if (isDark) {
+        return {
+            // Deep, rich dark theme
+            background: '#0a0a0a',
+            cardDark: '#111111',
+            cardMid: '#161616',
+            card: '#1a1a1a',
+            white: '#FFFFFF',
+            textPrimary: '#FFFFFF',
+            textSecondary: '#a1a1aa',
+            textMuted: '#52525b',
+            border: 'rgba(255, 255, 255, 0.08)',
+            borderLight: 'rgba(255, 255, 255, 0.05)',
+            priorityRed: '#ef4444',
+            healthBlue: '#3b82f6',
+            deepWorkPurple: '#a855f7',
+        };
+    }
+
+    // Premium light theme - refined, warm, elevated
+    return {
+        background: '#fafaf9',           // Warm off-white
+        cardDark: '#e7e5e4',             // Stone-200
+        cardMid: '#f5f5f4',              // Stone-100
+        card: '#FFFFFF',                  // Pure white cards
+        white: '#18181b',                 // Near-black for CTA
+        textPrimary: '#09090b',          // Rich black text
+        textSecondary: '#3f3f46',        // Zinc-700 for subtitles
+        textMuted: '#71717a',            // Zinc-500 for muted
+        border: 'rgba(0, 0, 0, 0.08)',
+        borderLight: 'rgba(0, 0, 0, 0.04)',
+        priorityRed: '#dc2626',          // Red-600
+        healthBlue: '#2563eb',           // Blue-600
+        deepWorkPurple: '#9333ea',       // Purple-600
+    };
+}
+
+// Static colors for StyleSheet (default dark theme for initial render)
+const COLORS = getColors(true);
 
 // Task item type
 interface TaskItem {
@@ -81,6 +126,9 @@ const SAMPLE_TASKS: TaskItem[] = [
 export default function WelcomeScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+    const COLORS = getColors(isDark);
 
     // Animation values
     const buttonScale = useSharedValue(1);
@@ -159,11 +207,18 @@ export default function WelcomeScreen() {
         arrowTranslateX.value = withSpring(0, { damping: 15, stiffness: 200 });
     };
 
+    // Dynamic colors for this render
+    const colors = getColors(isDark);
+
     return (
-        <Animated.View style={[styles.container, screenFadeStyle]}>
-            {/* Background Blur Effects */}
-            <View style={styles.blurCircleTop} />
-            <View style={styles.blurCircleBottom} />
+        <Animated.View style={[styles.container, screenFadeStyle, { backgroundColor: colors.background }]}>
+            {/* Background Blur Effects - only visible in dark mode */}
+            {isDark && (
+                <>
+                    <View style={styles.blurCircleTop} />
+                    <View style={styles.blurCircleBottom} />
+                </>
+            )}
 
             {/* Navigation Bar */}
             <Animated.View
@@ -171,13 +226,13 @@ export default function WelcomeScreen() {
                 style={[styles.navbar, { paddingTop: insets.top + 12 }]}
             >
                 <View style={styles.logoContainer}>
-                    <View style={styles.logoIcon}>
-                        <Ionicons name="checkmark-sharp" size={18} color="#000" />
+                    <View style={[styles.logoIcon, { backgroundColor: colors.white }]}>
+                        <Ionicons name="checkmark-sharp" size={18} color={isDark ? '#000' : '#FFF'} />
                     </View>
-                    <Text style={styles.logoText}>Mono</Text>
+                    <Text style={[styles.logoText, { color: colors.textPrimary }]}>Mono</Text>
                 </View>
                 <TouchableOpacity onPress={handleLogin} activeOpacity={0.7}>
-                    <Text style={styles.loginButton}>Log in</Text>
+                    <Text style={[styles.loginButton, { color: colors.textMuted }]}>Log in</Text>
                 </TouchableOpacity>
             </Animated.View>
 
@@ -188,10 +243,10 @@ export default function WelcomeScreen() {
                     entering={FadeInUp.delay(200).duration(600)}
                     style={styles.heroSection}
                 >
-                    <Text style={styles.heroTitle}>
-                        Organize{'\n'}your <Text style={styles.heroTitleMuted}>chaos.</Text>
+                    <Text style={[styles.heroTitle, { color: colors.textPrimary }]}>
+                        Organize{'\n'}your <Text style={[styles.heroTitleMuted, { color: colors.textMuted }]}>chaos.</Text>
                     </Text>
-                    <Text style={styles.heroSubtitle}>
+                    <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
                         A refined workspace to capture thoughts, track projects, and master your daily rhythm without the noise.
                     </Text>
                 </Animated.View>
@@ -202,16 +257,26 @@ export default function WelcomeScreen() {
                     style={styles.cardsSection}
                 >
                     {/* Stacked background cards */}
-                    <View style={[styles.stackedCard, styles.stackedCardBack]} />
-                    <View style={[styles.stackedCard, styles.stackedCardMiddle]} />
+                    <View style={[styles.stackedCard, styles.stackedCardBack, { backgroundColor: colors.cardDark, borderColor: colors.border }]} />
+                    <View style={[styles.stackedCard, styles.stackedCardMiddle, { backgroundColor: colors.cardMid, borderColor: colors.border }]} />
 
                     {/* Main task card */}
-                    <View style={styles.taskCard}>
+                    <View style={[
+                        styles.taskCard,
+                        { backgroundColor: colors.card, borderColor: colors.borderLight },
+                        !isDark && {
+                            shadowColor: '#000',
+                            shadowOffset: { width: 0, height: 8 },
+                            shadowOpacity: 0.08,
+                            shadowRadius: 24,
+                            elevation: 8,
+                        }
+                    ]}>
                         {/* Card Header */}
-                        <View style={styles.cardHeader}>
+                        <View style={[styles.cardHeader, { borderBottomColor: colors.border }]}>
                             <View style={styles.cardHeaderLeft}>
-                                <Ionicons name="list" size={16} color={COLORS.textMuted} />
-                                <Text style={styles.cardHeaderTitle}>Today's Focus</Text>
+                                <Ionicons name="list" size={16} color={colors.textMuted} />
+                                <Text style={[styles.cardHeaderTitle, { color: colors.textMuted }]}>Today's Focus</Text>
                             </View>
                             <View style={styles.cardDots}>
                                 <View style={[styles.dot, styles.dotActive]} />
@@ -223,13 +288,13 @@ export default function WelcomeScreen() {
                         {/* Task Items */}
                         <View style={styles.taskList}>
                             {SAMPLE_TASKS.map((task) => (
-                                <TaskItemRow key={task.id} task={task} />
+                                <TaskItemRow key={task.id} task={task} colors={colors} />
                             ))}
 
                             {/* New reminder input */}
                             <View style={styles.newReminderRow}>
-                                <Ionicons name="add" size={20} color={COLORS.textMuted} />
-                                <Text style={styles.newReminderText}>New reminder</Text>
+                                <Ionicons name="add" size={20} color={colors.textMuted} />
+                                <Text style={[styles.newReminderText, { color: colors.textMuted }]}>New reminder</Text>
                             </View>
                         </View>
                     </View>
@@ -243,7 +308,7 @@ export default function WelcomeScreen() {
             >
                 {/* CTA Button */}
                 <AnimatedTouchable
-                    style={[styles.ctaButton, buttonAnimatedStyle]}
+                    style={[styles.ctaButton, buttonAnimatedStyle, { backgroundColor: colors.white }]}
                     onPress={handleGetStarted}
                     onPressIn={handleButtonPressIn}
                     onPressOut={handleButtonPressOut}
@@ -252,22 +317,22 @@ export default function WelcomeScreen() {
                     accessibilityLabel="Get Started Free"
                 >
                     <Animated.View style={[styles.ripple, rippleStyle]} />
-                    <Text style={styles.ctaButtonText}>Get Started Free</Text>
+                    <Text style={[styles.ctaButtonText, { color: isDark ? '#000' : '#FFF' }]}>Get Started Free</Text>
                     <Animated.View style={arrowStyle}>
-                        <Ionicons name="arrow-forward" size={18} color="#000" />
+                        <Ionicons name="arrow-forward" size={18} color={isDark ? '#000' : '#FFF'} />
                     </Animated.View>
                 </AnimatedTouchable>
 
                 {/* Social Proof */}
                 <View style={styles.socialProof}>
                     <View style={styles.proofItem}>
-                        <Ionicons name="star" size={14} color={COLORS.textMuted} />
-                        <Text style={styles.proofText}>4.9 App Store</Text>
+                        <Ionicons name="star" size={14} color={colors.textMuted} />
+                        <Text style={[styles.proofText, { color: colors.textMuted }]}>4.9 App Store</Text>
                     </View>
-                    <View style={styles.proofDivider} />
+                    <View style={[styles.proofDivider, { backgroundColor: colors.textMuted }]} />
                     <View style={styles.proofItem}>
-                        <Ionicons name="people" size={14} color={COLORS.textMuted} />
-                        <Text style={styles.proofText}>1M+ Users</Text>
+                        <Ionicons name="people" size={14} color={colors.textMuted} />
+                        <Text style={[styles.proofText, { color: colors.textMuted }]}>1M+ Users</Text>
                     </View>
                 </View>
             </Animated.View>
@@ -276,7 +341,7 @@ export default function WelcomeScreen() {
 }
 
 // Task Item Component
-function TaskItemRow({ task }: { task: TaskItem }) {
+function TaskItemRow({ task, colors }: { task: TaskItem; colors: WelcomeColors }) {
     const getTagColors = (color: 'red' | 'blue' | 'purple') => {
         switch (color) {
             case 'red':
@@ -308,6 +373,7 @@ function TaskItemRow({ task }: { task: TaskItem }) {
             <View
                 style={[
                     styles.checkbox,
+                    { borderColor: colors.border },
                     task.completed && styles.checkboxCompleted,
                     task.completed && { backgroundColor: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgba(59, 130, 246, 0.5)' },
                 ]}
@@ -322,7 +388,9 @@ function TaskItemRow({ task }: { task: TaskItem }) {
                 <Text
                     style={[
                         styles.taskTitle,
+                        { color: colors.textPrimary },
                         task.completed && styles.taskTitleCompleted,
+                        task.completed && { color: colors.textMuted },
                     ]}
                 >
                     {task.title}
@@ -342,8 +410,8 @@ function TaskItemRow({ task }: { task: TaskItem }) {
                     )}
                     {task.time && (
                         <View style={styles.timeContainer}>
-                            <Ionicons name="time-outline" size={12} color={COLORS.textMuted} />
-                            <Text style={styles.timeText}>{task.time}</Text>
+                            <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+                            <Text style={[styles.timeText, { color: colors.textMuted }]}>{task.time}</Text>
                         </View>
                     )}
                 </View>

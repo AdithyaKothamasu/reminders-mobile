@@ -1,42 +1,43 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * Theme configuration extending the Colors design system.
+ * Re-exports Colors and adds platform-specific font families and typography presets.
  */
 
 import { Platform } from 'react-native';
-import { Colors as AppColors } from './Colors';
+import {
+  Colors as AppColors,
+  FontSizes,
+  FontWeights,
+  LetterSpacing,
+  BorderRadius,
+} from './Colors';
 
-const tintColorLight = AppColors.light.tint;
-const tintColorDark = AppColors.dark.tint;
-
+// Re-export color tokens for convenience
 export const Colors = {
   light: {
     text: AppColors.light.text,
     background: AppColors.light.background,
-    tint: tintColorLight,
+    tint: AppColors.light.tint,
     icon: AppColors.light.textSecondary,
     tabIconDefault: AppColors.light.textSecondary,
-    tabIconSelected: tintColorLight,
+    tabIconSelected: AppColors.light.tint,
   },
   dark: {
     text: AppColors.dark.text,
     background: AppColors.dark.background,
-    tint: tintColorDark,
+    tint: AppColors.dark.tint,
     icon: AppColors.dark.textSecondary,
     tabIconDefault: AppColors.dark.textSecondary,
-    tabIconSelected: tintColorDark,
+    tabIconSelected: AppColors.dark.tint,
   },
 };
 
+// Platform-specific font families
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {
@@ -52,3 +53,47 @@ export const Fonts = Platform.select({
     mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
 });
+
+// Typography presets for common use cases
+export const Typography = {
+  // Page titles
+  title: {
+    fontSize: FontSizes['4xl'],
+    fontWeight: FontWeights.extrabold,
+    letterSpacing: LetterSpacing.tighter,
+  },
+  // Section headings
+  heading: {
+    fontSize: FontSizes['2xl'],
+    fontWeight: FontWeights.bold,
+    letterSpacing: LetterSpacing.tight,
+  },
+  // Card titles
+  subtitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.semibold,
+    letterSpacing: LetterSpacing.normal,
+  },
+  // Body text
+  body: {
+    fontSize: FontSizes.md,
+    fontWeight: FontWeights.normal,
+    letterSpacing: LetterSpacing.normal,
+  },
+  // Secondary text
+  caption: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.medium,
+    letterSpacing: LetterSpacing.normal,
+  },
+  // Labels and badges
+  label: {
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
+    letterSpacing: LetterSpacing.wide,
+  },
+} as const;
+
+// Re-export design tokens
+export { FontSizes, FontWeights, LetterSpacing, BorderRadius };
+

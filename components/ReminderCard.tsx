@@ -18,7 +18,7 @@ import Animated, {
     withSpring,
     withTiming,
 } from 'react-native-reanimated';
-import { Colors } from '../constants/Colors';
+import { Colors, PriorityColors, PriorityLevel } from '../constants/Colors';
 import { useColorScheme } from '../hooks/use-color-scheme';
 import { useSubtasks } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
@@ -28,14 +28,6 @@ import { Reminder, Tag } from './ReminderItem';
 import { TagChip } from './TagChip';
 import { Checkbox } from './ui/Checkbox';
 import { SwipeableRow, SwipeAction } from './ui/SwipeableRow';
-
-// --- Priority colors ---
-const PRIORITY_COLORS: Record<string, string> = {
-    low: '#6b7280',
-    medium: '#3b82f6',
-    high: '#f59e0b',
-    urgent: '#dc2626',
-};
 
 // --- Animated Priority Icon (matches ReminderDetailSheet: ! for medium, !! for high, warning for urgent) ---
 function PriorityIndicator({ priority }: { priority: string }) {
@@ -60,7 +52,7 @@ function PriorityIndicator({ priority }: { priority: string }) {
         transform: [{ scale: scale.value }],
     }));
 
-    const color = PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.low;
+    const color = PriorityColors[priority as PriorityLevel] ?? PriorityColors.low;
 
     if (priority === 'urgent') {
         return (

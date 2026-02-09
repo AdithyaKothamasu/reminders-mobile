@@ -52,10 +52,10 @@ interface AddReminderSheetProps {
 }
 
 const priorityOptions: { value: PriorityLevel; label: string }[] = [
-    { value: 'low', label: 'LOW' },
-    { value: 'medium', label: 'MEDIUM' },
-    { value: 'high', label: 'HIGH' },
-    { value: 'urgent', label: 'URGENT' },
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+    { value: 'urgent', label: 'Urgent' },
 ];
 
 export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetProps) {
@@ -296,7 +296,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* WHEN Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>WHEN</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>When</Text>
                     <View style={styles.whenRow}>
                         {/* Date Pill */}
                         <Pressable
@@ -371,7 +371,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* PRIORITY Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PRIORITY</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Priority</Text>
                     <View style={styles.priorityRow}>
                         {priorityOptions.map((option) => {
                             const isSelected = priority === option.value;
@@ -406,7 +406,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* TAGS Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>TAGS</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Tags</Text>
                     <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <TagSelector
                             selectedTagIds={selectedTagIds}
@@ -417,7 +417,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
                 {/* SUBTASKS Section */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>SUBTASKS</Text>
+                    <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>Subtasks</Text>
                     <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <SubtaskList
                             mode="local"
@@ -506,8 +506,8 @@ const styles = StyleSheet.create({
     },
     sectionLabel: {
         fontSize: 13,
-        fontWeight: '700',
-        letterSpacing: 1,
+        fontWeight: '600',
+        letterSpacing: 0.3,
         marginBottom: 12,
     },
 
