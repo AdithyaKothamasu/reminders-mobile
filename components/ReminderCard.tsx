@@ -305,6 +305,16 @@ export function ReminderCard({
                     accessibilityLabel={`Reminder: ${reminder.title}`}
                     accessibilityHint="Opens reminder details"
                 >
+                    {/* Priority left border accent */}
+                    {hasPriority && reminder.priority && (
+                        <View
+                            style={[
+                                styles.priorityBar,
+                                { backgroundColor: PriorityColors[reminder.priority as PriorityLevel] },
+                            ]}
+                        />
+                    )}
+
                     {/* Row 1: Checkbox + Title + Priority */}
                     <View style={styles.topRow}>
                         <View style={styles.checkboxArea}>
@@ -420,6 +430,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         marginBottom: 10,
         gap: 6,
+        overflow: 'hidden',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
@@ -431,6 +442,16 @@ const styles = StyleSheet.create({
                 elevation: 1,
             },
         }),
+    },
+
+    // Priority left border accent
+    priorityBar: {
+        position: 'absolute',
+        left: 0,
+        top: 8,
+        bottom: 8,
+        width: 3,
+        borderRadius: 2,
     },
 
     // Top row: checkbox + title + priority

@@ -25,12 +25,12 @@ const CATEGORIES: {
     activeIcon: keyof typeof Ionicons.glyphMap;
     label: string;
 }[] = [
-    { id: 'all', icon: 'grid-outline', activeIcon: 'grid', label: 'All' },
-    { id: 'today', icon: 'sunny-outline', activeIcon: 'sunny', label: 'Today' },
-    { id: 'scheduled', icon: 'calendar-outline', activeIcon: 'calendar', label: 'Scheduled' },
-    { id: 'recurring', icon: 'repeat-outline', activeIcon: 'repeat', label: 'Recurring' },
-    { id: 'completed', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle', label: 'Completed' },
-];
+        { id: 'all', icon: 'grid-outline', activeIcon: 'grid', label: 'All' },
+        { id: 'today', icon: 'sunny-outline', activeIcon: 'sunny', label: 'Today' },
+        { id: 'scheduled', icon: 'calendar-outline', activeIcon: 'calendar', label: 'Scheduled' },
+        { id: 'recurring', icon: 'repeat-outline', activeIcon: 'repeat', label: 'Recurring' },
+        { id: 'completed', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle', label: 'Completed' },
+    ];
 
 const BUTTON_SIZE = 50;
 
@@ -267,7 +267,8 @@ export function DockBar({
                                     color={isActive ? colors.text : colors.textTertiary}
                                 />
                             </Pressable>
-                    )})}
+                        )
+                    })}
 
                     {/* Add tag button */}
                     {showTags && onAddTag ? (

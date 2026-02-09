@@ -4,6 +4,7 @@ import { Stack, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -54,6 +55,7 @@ export default function RemindersScreen() {
 
   // Dock state
   const [activeCategory, setActiveCategory] = useState<DockCategory | null>('all');
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
 
   // Filter dropdown state
@@ -216,16 +218,66 @@ export default function RemindersScreen() {
     router.push('/(tabs)/settings');
   };
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    // Reminders hook handles refetch automatically via Convex
+    // Small delay for visual feedback
+    await new Promise(resolve => setTimeout(resolve, 800));
+    setRefreshing(false);
+  }, []);
+
+  // Contextual empty state content
+  const emptyStateContent = useMemo(() => {
+    const states: Record<DockCategory, { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string }> = {
+      all: {
+        icon: 'checkbox-outline',
+        title: 'No Reminders',
+        subtitle: 'Tap the + button to add your first reminder',
+      },
+      today: {
+        icon: 'sunny',
+        title: 'Your day is clear!',
+        subtitle: 'No reminders scheduled for today',
+      },
+      scheduled: {
+        icon: 'calendar-outline',
+        title: 'No Upcoming Reminders',
+        subtitle: 'Schedule a reminder to see it here',
+      },
+      recurring: {
+        icon: 'repeat',
+        title: 'No Recurring Tasks',
+        subtitle: 'Set up repeating reminders for regular tasks',
+      },
+      completed: {
+        icon: 'checkmark-done-circle-outline',
+        title: 'Nothing Completed Yet',
+        subtitle: 'Complete some reminders to see them here',
+      },
+    };
+
+    // If filtering by tags
+    if (selectedTagIds.length > 0) {
+      return {
+        icon: 'pricetag-outline' as keyof typeof Ionicons.glyphMap,
+        title: 'No Tagged Reminders',
+        subtitle: 'No reminders match the selected tags',
+      };
+    }
+
+    return states[activeCategory || 'all'];
+  }, [activeCategory, selectedTagIds]);
+
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
       <View style={[styles.emptyIconContainer, {
         backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
       }]}>
-        <Ionicons name="checkbox-outline" size={48} color={colors.textTertiary} />
+        <Ionicons name={emptyStateContent.icon} size={48} color={colors.textTertiary} />
       </View>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reminders</Text>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>{emptyStateContent.title}</Text>
       <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-        Tap the + button to add your first reminder
+        {emptyStateContent.subtitle}
       </Text>
     </View>
   );
@@ -308,6 +360,14 @@ export default function RemindersScreen() {
           )}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.tint}
+              colors={[colors.tint]}
+            />
+          }
         />
       )}
 
