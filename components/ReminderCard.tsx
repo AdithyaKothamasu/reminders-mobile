@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
+    GestureResponderEvent,
     Platform,
     Pressable,
     StyleSheet,
@@ -109,12 +110,14 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
     const totalCount = subtasks.length;
     const allDone = completedCount === totalCount;
 
-    const handleToggleExpand = () => {
+    const handleToggleExpand = (event: GestureResponderEvent) => {
+        event.stopPropagation();
         haptics.light();
         setExpanded((prev) => !prev);
     };
 
-    const handleToggleSubtask = (id: string) => {
+    const handleToggleSubtask = (id: string, event: GestureResponderEvent) => {
+        event.stopPropagation();
         haptics.light();
         toggleComplete(id as Id<'subtasks'>);
     };
@@ -123,14 +126,23 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
         <View style={styles.subtaskSection}>
             {/* Summary row */}
             <Pressable
-                style={styles.subtaskSummaryRow}
+                style={[
+                    styles.subtaskSummaryRow,
+                    {
+                        backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+                        borderColor: colorScheme === 'dark' ? colors.border : 'rgba(0,0,0,0.08)',
+                    },
+                ]}
                 onPress={handleToggleExpand}
+                onPressIn={(event) => event.stopPropagation()}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`${completedCount} of ${totalCount} subtasks completed. Tap to ${expanded ? 'collapse' : 'expand'}.`}
+                accessibilityHint={`Expands or collapses ${totalCount} subtasks`}
             >
                 <Ionicons
                     name="list-outline"
-                    size={13}
+                    size={16}
                     color={allDone ? colors.success : colors.textTertiary}
                 />
                 <Text style={[
@@ -151,7 +163,7 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
                 </View>
 
                 <Animated.View style={chevronStyle}>
-                    <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} />
+                    <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                 </Animated.View>
             </Pressable>
 
@@ -166,26 +178,41 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
                         <Pressable
                             key={subtask._id}
                             style={styles.subtaskInlineItem}
-                            onPress={() => handleToggleSubtask(subtask._id)}
+                            onPress={(event) => handleToggleSubtask(subtask._id, event)}
+                            onPressIn={(event) => event.stopPropagation()}
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: subtask.isCompleted }}
                             accessibilityLabel={`Subtask: ${subtask.title}`}
                         >
-                            <Ionicons
-                                name={subtask.isCompleted ? 'checkmark-circle' : 'ellipse-outline'}
-                                size={16}
-                                color={subtask.isCompleted ? colors.success : colors.textTertiary}
-                            />
-                            <Text
-                                style={[
-                                    styles.subtaskInlineText,
-                                    { color: subtask.isCompleted ? colors.textTertiary : colors.text },
-                                    subtask.isCompleted ? styles.subtaskInlineTextDone : undefined,
-                                ]}
-                                numberOfLines={1}
-                            >
-                                {subtask.title}
-                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                <Ionicons
+                                    name={subtask.isCompleted ? 'checkmark-circle' : 'ellipse-outline'}
+                                    size={22}
+                                    color={subtask.isCompleted ? colors.success : colors.textTertiary}
+                                />
+                                <Text
+                                    style={[
+                                        styles.subtaskInlineText,
+                                        { color: subtask.isCompleted ? colors.textTertiary : colors.text },
+                                        subtask.isCompleted ? styles.subtaskInlineTextDone : undefined,
+                                    ]}
+                                    numberOfLines={1}
+                                >
+                                    {subtask.title}
+                                </Text>
+                            </View>
+                            {subtasks.indexOf(subtask) < subtasks.length - 1 && (
+                                <View
+                                    style={{
+                                        position: 'absolute',
+                                        bottom: -3,
+                                        left: 20,
+                                        right: 0,
+                                        height: 1,
+                                        backgroundColor: colorScheme === 'dark' ? colors.border : '#BBB',
+                                    }}
+                                />
+                            )}
                         </Pressable>
                     ))}
                 </Animated.View>
@@ -554,40 +581,47 @@ const styles = StyleSheet.create({
     // Subtask section
     subtaskSection: {
         paddingLeft: 30,
+        paddingTop: 2,
     },
     subtaskSummaryRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingVertical: 2,
+        minHeight: 42,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
     },
     subtaskSummaryText: {
-        fontSize: 12,
-        fontWeight: '500',
+        fontSize: 13,
+        fontWeight: '600',
     },
     subtaskProgressBarBg: {
         flex: 1,
-        height: 3,
-        borderRadius: 1.5,
-        marginHorizontal: 4,
+        height: 4,
+        borderRadius: 2,
+        marginHorizontal: 6,
         overflow: 'hidden',
     },
     subtaskProgressBarFill: {
         height: '100%',
-        borderRadius: 1.5,
+        borderRadius: 2,
     },
     subtaskExpandedList: {
-        paddingTop: 4,
+        paddingTop: 8,
         gap: 2,
     },
     subtaskInlineItem: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        paddingVertical: 4,
+        minHeight: 38,
+        paddingVertical: 6,
+        paddingRight: 6,
     },
     subtaskInlineText: {
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: '400',
         flex: 1,
     },
