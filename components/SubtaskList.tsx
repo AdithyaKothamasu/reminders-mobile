@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+    NativeSyntheticEvent,
     Pressable,
     StyleSheet,
     TextInput,
+    TextInputFocusEventData,
     View,
 } from 'react-native';
 import { Colors } from '../constants/Colors';
@@ -17,12 +19,14 @@ interface SubtaskListLocalProps {
     mode: 'local';
     subtasks: LocalSubtask[];
     onSubtasksChange: (subtasks: LocalSubtask[]) => void;
+    onInputFocus?: (event: NativeSyntheticEvent<TextInputFocusEventData>) => void;
     reminderId?: never;
 }
 
 interface SubtaskListRemoteProps {
     mode: 'remote';
     reminderId: Id<'reminders'>;
+    onInputFocus?: (event: NativeSyntheticEvent<TextInputFocusEventData>) => void;
     subtasks?: never;
     onSubtasksChange?: never;
 }
@@ -106,6 +110,7 @@ export function SubtaskList(props: SubtaskListProps) {
                         onToggle={() => handleToggle(id)}
                         onDelete={() => handleDelete(id)}
                         onUpdate={(title) => handleUpdate(id, title)}
+                        onInputFocus={props.onInputFocus}
                         isEditable
                     />
                 );
@@ -124,6 +129,7 @@ export function SubtaskList(props: SubtaskListProps) {
                     placeholderTextColor={colors.textTertiary}
                     value={newSubtaskTitle}
                     onChangeText={setNewSubtaskTitle}
+                    onFocus={props.onInputFocus}
                     onSubmitEditing={handleAddSubtask}
                     returnKeyType="done"
                     selectionColor={colors.success}
