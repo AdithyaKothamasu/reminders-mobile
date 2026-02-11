@@ -1,21 +1,14 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Tabs } from 'expo-router';
-import React, { useState } from 'react';
+import { Stack } from 'expo-router';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AddReminderSheet } from '../../components/AddReminderSheet';
-import { CustomTabBar } from '../../components/CustomTabBar';
-import { Colors } from '../../constants/Colors';
+import { AddReminderProvider, useAddReminder } from '../../hooks/useAddReminder';
 import { useReminders } from '../../hooks/useReminders';
 import { useSetReminderTags } from '../../hooks/useTags';
 import { Id } from '../../lib/api';
-import { haptics } from '../../utils/haptics';
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
-
-  const [isAddingReminder, setIsAddingReminder] = useState(false);
+function TabLayoutContent() {
+  const { isAddingReminder, closeAddSheet } = useAddReminder();
   const { createReminder } = useReminders();
   const { setTagsForReminder } = useSetReminderTags();
 
@@ -44,31 +37,39 @@ export default function TabLayout() {
     }
   };
 
-  const handleAddPress = () => {
-    haptics.light();
-    setIsAddingReminder(true);
-  };
-
   return (
     <View style={styles.container}>
-      <Tabs
+      <Stack
         screenOptions={{
           headerShown: false,
-          tabBarStyle: { display: 'none' },
+          animation: 'fade',
         }}
-        tabBar={(props) => <CustomTabBar {...props} onAddPress={handleAddPress} />}
       >
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="completed" />
-        <Tabs.Screen name="settings" />
-      </Tabs>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="completed" />
+        <Stack.Screen
+          name="settings"
+          options={{
+            animation: 'slide_from_right',
+            gestureEnabled: true,
+          }}
+        />
+      </Stack>
 
       <AddReminderSheet
         visible={isAddingReminder}
-        onClose={() => setIsAddingReminder(false)}
+        onClose={closeAddSheet}
         onSave={handleAddReminder}
       />
     </View>
+  );
+}
+
+export default function TabLayout() {
+  return (
+    <AddReminderProvider>
+      <TabLayoutContent />
+    </AddReminderProvider>
   );
 }
 

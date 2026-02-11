@@ -14,7 +14,7 @@ export type RecurrencePattern =
     | "custom";     // Custom interval
 
 // Interval unit for custom patterns
-export type IntervalUnit = "day" | "week" | "month" | "year";
+export type IntervalUnit = "hour" | "day" | "week" | "month" | "year";
 
 // End condition types
 export type EndType = "never" | "date" | "count";
@@ -32,7 +32,11 @@ export interface RecurrenceConfig {
 
     // Monthly options
     dayOfMonth?: number;         // 1-31, or -1 for last day
+    daysOfMonth?: number[];      // Multiple specific days (1-31) for custom monthly
     weekOfMonth?: number;        // 1-5, or -1 for last week
+
+    // Yearly options
+    monthsOfYear?: number[];     // Months 1-12 for custom yearly
 
     // End conditions
     endType: EndType;

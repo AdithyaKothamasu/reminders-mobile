@@ -1,22 +1,38 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { BlurView } from 'expo-blur';
+import { Stack, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import {
+    Alert,
+    Linking,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    View
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomerCenter } from '../../components/CustomerCenter';
 import { Paywall } from '../../components/Paywall';
 import { SnoozeSettingsSheet } from '../../components/SnoozeSettingsSheet';
 import { useSubscriptionContext } from '../../components/SubscriptionProvider';
-import { Button } from '../../components/ui/Button';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
+import { LoadingDots } from '../../components/ui/LoadingDots';
 import { Colors } from '../../constants/Colors';
+import { useColorScheme } from '../../hooks/use-color-scheme';
+import { useDockSettings } from '../../hooks/useDockSettings';
+import { useThemeSettings } from '../../hooks/useThemeSettings';
 import { ENTITLEMENT_ID } from '../../lib/revenuecat';
+import type { ThemePreference } from '../../lib/theme-settings';
 
 export default function SettingsScreen() {
-    const { signOut } = useAuthActions();
+    const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+    const { signOut } = useAuthActions();
     const {
         isPremium,
         isLoading: subscriptionLoading,
@@ -24,9 +40,17 @@ export default function SettingsScreen() {
         isDebugPremium,
         setDebugPremium,
     } = useSubscriptionContext();
+    const { showTagsInDock, setShowTagsInDock } = useDockSettings();
+    const { themePreference, setThemePreference } = useThemeSettings();
     const [showPaywall, setShowPaywall] = useState(false);
     const [showCustomerCenter, setShowCustomerCenter] = useState(false);
     const [showSnoozeSettings, setShowSnoozeSettings] = useState(false);
+
+    const themeOptions: { label: string; value: ThemePreference; icon: string }[] = [
+        { label: 'Light', value: 'light', icon: 'sunny' },
+        { label: 'Dark', value: 'dark', icon: 'moon' },
+        { label: 'System', value: 'system', icon: 'phone-portrait' },
+    ];
 
     // Get subscription expiration date if available
     const getSubscriptionInfo = () => {
@@ -47,128 +71,276 @@ export default function SettingsScreen() {
         }
     };
 
+    const handleNotificationsPress = async () => {
+        try {
+            await Linking.openSettings();
+        } catch (error) {
+            console.warn('Failed to open notification settings', error);
+            Alert.alert(
+                'Unable to open settings',
+                'Please open your system settings to configure notifications.'
+            );
+        }
+    };
+
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
             <Stack.Screen options={{ headerShown: false }} />
+
+            {/* Header matching main screen design */}
             <View style={styles.header}>
+                <HapticTouchable
+                    style={styles.backButton}
+                    onPress={() => router.back()}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                >
+                    <Ionicons name="chevron-back" size={24} color={colors.text} />
+                </HapticTouchable>
                 <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
+                <View style={styles.backButton} />
             </View>
 
-            <ScrollView style={styles.content}>
-                {/* Premium Section */}
-                <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
-                    <TouchableOpacity
-                        style={styles.row}
-                        onPress={() => isPremium ? setShowCustomerCenter(true) : setShowPaywall(true)}
-                    >
-                        <View style={[styles.iconContainer, { backgroundColor: isPremium ? '#FFD700' : colors.tint }]}>
-                            <Ionicons name={isPremium ? 'star' : 'star-outline'} size={20} color="#FFFFFF" />
+            <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+                {/* Premium Section - Featured Card */}
+                <HapticTouchable
+                    style={[styles.premiumCard, {
+                        backgroundColor: isDark
+                            ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                            : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                    }]}
+                    onPress={() => isPremium ? setShowCustomerCenter(true) : setShowPaywall(true)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={isPremium ? 'Manage premium subscription' : 'Upgrade to premium'}
+                >
+                    {Platform.OS === 'ios' && (
+                        <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                    )}
+                    <View style={styles.premiumCardContent}>
+                        <View style={[styles.premiumIconContainer, isPremium && styles.premiumIconActive]}>
+                            <Ionicons name={isPremium ? 'star' : 'star-outline'} size={24} color="#FFFFFF" />
                         </View>
-                        <View style={styles.rowContent}>
-                            <Text style={[styles.rowText, { color: colors.text }]}>
-                                {isPremium ? 'Manage Subscription' : 'Upgrade to Premium'}
-                            </Text>
-                            {subscriptionLoading ? (
-                                <ActivityIndicator size="small" color={colors.textSecondary} />
-                            ) : isPremium ? (
-                                <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
-                                    {getSubscriptionInfo()}
+                        <View style={styles.premiumTextContainer}>
+                            <View style={styles.premiumTitleRow}>
+                                <Text style={[styles.premiumTitle, { color: colors.text }]}>
+                                    {isPremium ? 'Premium Active' : 'Upgrade to Premium'}
                                 </Text>
+                                {isPremium && (
+                                    <View style={styles.proBadge}>
+                                        <Text style={styles.proBadgeText}>PRO</Text>
+                                    </View>
+                                )}
+                            </View>
+                            {subscriptionLoading ? (
+                                <LoadingDots color={colors.textSecondary} size={6} dotSpacing={5} />
                             ) : (
-                                <Text style={[styles.rowSubtext, { color: colors.tint }]}>
-                                    Unlock all features
+                                <Text style={[styles.premiumSubtitle, { color: colors.textSecondary }]}>
+                                    {isPremium ? getSubscriptionInfo() : 'Unlock all features'}
                                 </Text>
                             )}
                         </View>
-                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                        {isPremium && (
-                            <View style={[styles.premiumBadge, { backgroundColor: '#FFD700' }]}>
-                                <Text style={styles.premiumBadgeText}>PRO</Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
+                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+                    </View>
+                </HapticTouchable>
+
+                {/* Appearance Section */}
+                <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>APPEARANCE</Text>
+                <View style={[styles.section, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <View style={styles.row}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#6366f1' }]}>
+                            <Ionicons name="color-palette" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>Theme</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Choose your preferred appearance</Text>
+                        </View>
+                    </View>
+                    <View style={[styles.themeSelector, {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                    }]}>
+                        {themeOptions.map((option) => (
+                            <HapticTouchable
+                                key={option.value}
+                                style={[
+                                    styles.themeOption,
+                                    themePreference === option.value && [styles.themeOptionActive, {
+                                        backgroundColor: isDark ? '#FFFFFF' : '#18181b',
+                                    }],
+                                ]}
+                                onPress={() => setThemePreference(option.value)}
+                                activeOpacity={0.7}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: themePreference === option.value }}
+                                accessibilityLabel={`${option.label} theme`}
+                            >
+                                <Ionicons
+                                    name={option.icon as any}
+                                    size={16}
+                                    color={themePreference === option.value
+                                        ? (isDark ? '#18181b' : '#FFFFFF')
+                                        : colors.textSecondary
+                                    }
+                                />
+                                <Text style={[
+                                    styles.themeOptionText,
+                                    {
+                                        color: themePreference === option.value
+                                            ? (isDark ? '#18181b' : '#FFFFFF')
+                                            : colors.textSecondary
+                                    },
+                                ]}>
+                                    {option.label}
+                                </Text>
+                            </HapticTouchable>
+                        ))}
+                    </View>
                 </View>
 
                 {/* General Settings Section */}
-                <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>GENERAL</Text>
-                <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
-                    <TouchableOpacity style={styles.row}>
-                        <View style={[styles.iconContainer, { backgroundColor: '#FF3B30' }]}>
-                            <Ionicons name="notifications" size={20} color="#FFFFFF" />
+                <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>GENERAL</Text>
+                <View style={[styles.section, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <HapticTouchable
+                        style={styles.row}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Notification settings"
+                        onPress={handleNotificationsPress}
+                    >
+                        <View style={[styles.iconContainer, { backgroundColor: '#ef4444' }]}>
+                            <Ionicons name="notifications" size={18} color="#FFFFFF" />
                         </View>
                         <Text style={[styles.rowText, { color: colors.text }]}>Notifications</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                    </TouchableOpacity>
+                    </HapticTouchable>
 
-                    <TouchableOpacity style={styles.row} onPress={handleSnoozePress}>
-                        <View style={[styles.iconContainer, { backgroundColor: '#5856D6' }]}>
-                            <Ionicons name="time" size={20} color="#FFFFFF" />
+                    <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+
+                    <HapticTouchable
+                        style={styles.row}
+                        onPress={handleSnoozePress}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Customize snooze"
+                    >
+                        <View style={[styles.iconContainer, { backgroundColor: '#8b5cf6' }]}>
+                            <Ionicons name="time" size={18} color="#FFFFFF" />
                         </View>
                         <View style={styles.rowContent}>
                             <Text style={[styles.rowText, { color: colors.text }]}>Customize Snooze</Text>
-                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
-                                Configure notification snooze options
-                            </Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Configure notification snooze</Text>
                         </View>
                         {!isPremium && (
-                            <Ionicons name="lock-closed" size={16} color={colors.textSecondary} style={{ marginRight: 8 }} />
+                            <Ionicons name="lock-closed" size={14} color={colors.textSecondary} style={{ marginRight: 8 }} />
                         )}
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                    </TouchableOpacity>
+                    </HapticTouchable>
+
+                    <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+
+                    <View style={styles.row}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#10b981' }]}>
+                            <Ionicons name="pricetag" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>Tags in Dock</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Show tag filters in the dock bar</Text>
+                        </View>
+                        <Switch
+                            value={showTagsInDock}
+                            onValueChange={setShowTagsInDock}
+                            trackColor={{
+                                false: isDark ? '#38383A' : '#e5e7eb',
+                                true: isDark ? '#FFFFFF' : '#18181b',
+                            }}
+                            thumbColor={isDark && showTagsInDock ? '#18181b' : '#FFFFFF'}
+                        />
+                    </View>
                 </View>
 
                 {/* Support Section */}
-                <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>SUPPORT</Text>
-                <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
-                    <TouchableOpacity
+                <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>SUPPORT</Text>
+                <View style={[styles.section, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <HapticTouchable
                         style={styles.row}
                         onPress={() => setShowPaywall(true)}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Restore purchases"
                     >
-                        <View style={[styles.iconContainer, { backgroundColor: '#007AFF' }]}>
-                            <Ionicons name="refresh" size={20} color="#FFFFFF" />
+                        <View style={[styles.iconContainer, { backgroundColor: '#3b82f6' }]}>
+                            <Ionicons name="refresh" size={18} color="#FFFFFF" />
                         </View>
                         <Text style={[styles.rowText, { color: colors.text }]}>Restore Purchases</Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </View>
 
                 {/* Debug Section - Only in DEV mode */}
                 {__DEV__ && (
                     <>
-                        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>DEBUG</Text>
-                        <View style={[styles.section, { backgroundColor: colors.cardBackground }]}>
+                        <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>DEBUG</Text>
+                        <View style={[styles.section, {
+                            backgroundColor: isDark
+                                ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                                : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                        }]}>
                             <View style={styles.row}>
-                                <View style={[styles.iconContainer, { backgroundColor: '#FF9500' }]}>
-                                    <Ionicons name="bug" size={20} color="#FFFFFF" />
+                                <View style={[styles.iconContainer, { backgroundColor: '#f59e0b' }]}>
+                                    <Ionicons name="bug" size={18} color="#FFFFFF" />
                                 </View>
                                 <View style={styles.rowContent}>
                                     <Text style={[styles.rowText, { color: colors.text }]}>Simulate Premium</Text>
-                                    <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
-                                        Test premium features without subscription
-                                    </Text>
+                                    <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Test premium features</Text>
                                 </View>
                                 <Switch
                                     value={isDebugPremium}
                                     onValueChange={(value) => setDebugPremium(value)}
-                                    trackColor={{ false: colors.border, true: colors.tint }}
+                                    trackColor={{
+                                        false: isDark ? '#38383A' : '#e5e7eb',
+                                        true: isDark ? '#FFFFFF' : '#18181b',
+                                    }}
+                                    thumbColor={isDark && isDebugPremium ? '#18181b' : '#FFFFFF'}
                                 />
                             </View>
                         </View>
                     </>
                 )}
 
-                <View style={styles.sectionContainer}>
-                    <Button
-                        title="Sign Out"
-                        onPress={() => signOut()}
-                        variant="destructive"
-                    />
-                </View>
+                {/* Sign Out Button */}
+                <HapticTouchable
+                    style={[styles.signOutButton, {
+                        backgroundColor: isDark ? 'rgba(220,38,38,0.12)' : '#fef2f2',
+                        borderColor: isDark ? 'rgba(220,38,38,0.25)' : '#fecaca',
+                    }]}
+                    onPress={() => signOut()}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Sign out"
+                >
+                    <Text style={[styles.signOutText, { color: colors.destructive }]}>Sign Out</Text>
+                </HapticTouchable>
 
                 {/* Version Info */}
-                <Text style={[styles.versionText, { color: colors.textSecondary }]}>
-                    Version 1.0.0
-                </Text>
+                <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version 1.0.0</Text>
             </ScrollView>
 
             {/* Paywall Modal */}
@@ -198,72 +370,199 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingTop: 8,
+        paddingBottom: 16,
+    },
+    backButton: {
+        width: 40,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     title: {
         fontSize: 34,
-        fontWeight: '700',
+        fontWeight: '800',
+        letterSpacing: -0.5,
     },
     content: {
         flex: 1,
-    },
-    sectionHeader: {
-        fontSize: 13,
-        fontWeight: '600',
-        marginTop: 24,
-        marginBottom: 8,
-        marginHorizontal: 16,
-        letterSpacing: 0.5,
-    },
-    sectionContainer: {
-        marginTop: 32,
         paddingHorizontal: 16,
     },
-    section: {
-        borderRadius: 10,
-        marginHorizontal: 16,
+    // Premium Card
+    premiumCard: {
+        borderRadius: 20,
         overflow: 'hidden',
+        borderWidth: 1,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.08,
+                shadowRadius: 24,
+            },
+            android: {
+                elevation: 4,
+            },
+        }),
+    },
+    premiumCardContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 16,
+    },
+    premiumIconContainer: {
+        width: 48,
+        height: 48,
+        borderRadius: 14,
+        backgroundColor: '#6b7280',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    premiumIconActive: {
+        backgroundColor: '#eab308',
+    },
+    premiumTextContainer: {
+        flex: 1,
+    },
+    premiumTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    premiumTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+    },
+    premiumSubtitle: {
+        fontSize: 13,
+        marginTop: 2,
+    },
+    proBadge: {
+        backgroundColor: '#eab308',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    proBadgeText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#000000',
+        letterSpacing: 0.5,
+    },
+    // Section Header
+    sectionHeader: {
+        fontSize: 12,
+        fontWeight: '700',
+        marginTop: 28,
+        marginBottom: 10,
+        marginLeft: 4,
+        letterSpacing: 0.8,
+    },
+    // Section Card
+    section: {
+        borderRadius: 16,
+        overflow: 'hidden',
+        borderWidth: 1,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.04,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    separator: {
+        height: 1,
+        marginLeft: 56,
     },
     row: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.1)',
+        padding: 14,
     },
     rowContent: {
         flex: 1,
     },
     iconContainer: {
-        width: 28,
-        height: 28,
-        borderRadius: 6,
+        width: 32,
+        height: 32,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
     },
     rowText: {
-        fontSize: 17,
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '500',
     },
     rowSubtext: {
         fontSize: 13,
-        marginTop: 2,
+        marginTop: 1,
     },
-    premiumBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
+    // Sign Out Button
+    signOutButton: {
+        marginTop: 32,
+        borderRadius: 14,
+        paddingVertical: 14,
+        alignItems: 'center',
+        borderWidth: 1,
     },
-    premiumBadgeText: {
-        color: '#000000',
-        fontSize: 12,
-        fontWeight: '700',
+    signOutText: {
+        fontSize: 16,
+        fontWeight: '600',
     },
+    // Version
     versionText: {
         textAlign: 'center',
         fontSize: 13,
-        marginTop: 32,
-        marginBottom: 16,
+        fontWeight: '500',
+        marginTop: 24,
+        marginBottom: 40,
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    // Theme Selector
+    themeSelector: {
+        flexDirection: 'row',
+        marginHorizontal: 14,
+        marginBottom: 14,
+        borderRadius: 10,
+        padding: 4,
+    },
+    themeOption: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        gap: 6,
+    },
+    themeOptionActive: {
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    themeOptionText: {
+        fontSize: 14,
+        fontWeight: '600',
     },
 });

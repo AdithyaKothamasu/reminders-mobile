@@ -1,19 +1,19 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     Modal,
+    Platform,
     ScrollView,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { PurchasesPackage } from 'react-native-purchases';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors } from '../constants/Colors';
+import { LoadingDots } from './ui/LoadingDots';
 import { useSubscriptionContext } from './SubscriptionProvider';
 
 interface PaywallProps {
@@ -23,8 +23,6 @@ interface PaywallProps {
 }
 
 export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
-    const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
     const { packages, isLoading, error, purchase, restore, refresh } = useSubscriptionContext();
     const [selectedPackage, setSelectedPackage] = useState<PurchasesPackage | null>(null);
     const [isPurchasing, setIsPurchasing] = useState(false);
@@ -33,14 +31,14 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
         if (visible) {
             refresh();
         }
-    }, [visible]);
+    }, [visible, refresh]);
 
     // Auto-select first package
     useEffect(() => {
         if (packages.length > 0 && !selectedPackage) {
             setSelectedPackage(packages[0]);
         }
-    }, [packages]);
+    }, [packages, selectedPackage]);
 
     const handlePurchase = async () => {
         if (!selectedPackage) return;
@@ -100,52 +98,55 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
 
     return (
         <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-            <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+            <SafeAreaView style={styles.container}>
                 {/* Header */}
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                        <Ionicons name="close" size={28} color={colors.text} />
-                    </TouchableOpacity>
+                    <HapticTouchable onPress={onClose} style={styles.closeButton}>
+                        <Ionicons name="close" size={24} color="#6b7280" />
+                    </HapticTouchable>
                 </View>
 
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                     {/* Title Section */}
                     <View style={styles.titleSection}>
-                        <View style={[styles.iconCircle, { backgroundColor: colors.tint }]}>
+                        <View style={styles.iconCircle}>
                             <Ionicons name="star" size={40} color="#FFFFFF" />
                         </View>
-                        <Text style={[styles.title, { color: colors.text }]}>Upgrade to Premium</Text>
-                        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                        <Text style={styles.title}>Upgrade to Premium</Text>
+                        <Text style={styles.subtitle}>
                             Unlock all features and take your productivity to the next level
                         </Text>
                     </View>
 
                     {/* Features List */}
-                    <View style={[styles.featuresContainer, { backgroundColor: colors.cardBackground }]}>
-                        {features.map((feature, index) => (
-                            <View key={index} style={styles.featureRow}>
-                                <View style={[styles.featureIcon, { backgroundColor: colors.tint + '20' }]}>
-                                    <Ionicons name={feature.icon as any} size={20} color={colors.tint} />
+                    <View style={styles.featuresCard}>
+                        {Platform.OS === 'ios' && (
+                            <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                        )}
+                        <View style={styles.featuresContent}>
+                            {features.map((feature, index) => (
+                                <View key={index} style={styles.featureRow}>
+                                    <View style={styles.featureIcon}>
+                                        <Ionicons name={feature.icon as any} size={20} color="#18181b" />
+                                    </View>
+                                    <Text style={styles.featureText}>{feature.text}</Text>
+                                    <Ionicons name="checkmark-circle" size={22} color="#22c55e" />
                                 </View>
-                                <Text style={[styles.featureText, { color: colors.text }]}>{feature.text}</Text>
-                                <Ionicons name="checkmark-circle" size={22} color={colors.tint} />
-                            </View>
-                        ))}
+                            ))}
+                        </View>
                     </View>
 
                     {/* Loading State */}
                     {isLoading && !isPurchasing && (
                         <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color={colors.tint} />
-                            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-                                Loading plans...
-                            </Text>
+                            <LoadingDots color="#18181b" size={8} dotSpacing={8} />
+                            <Text style={styles.loadingText}>Loading plans...</Text>
                         </View>
                     )}
 
                     {/* Error State */}
                     {error && (
-                        <View style={[styles.errorContainer, { backgroundColor: '#FFE5E5' }]}>
+                        <View style={styles.errorContainer}>
                             <Text style={styles.errorText}>{error}</Text>
                         </View>
                     )}
@@ -154,39 +155,37 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                     {!isLoading && packages.length > 0 && (
                         <View style={styles.packagesContainer}>
                             {packages.map(pkg => (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={pkg.identifier}
                                     style={[
                                         styles.packageCard,
-                                        { backgroundColor: colors.cardBackground },
-                                        selectedPackage?.identifier === pkg.identifier && {
-                                            borderColor: colors.tint,
-                                            borderWidth: 2,
-                                        },
+                                        selectedPackage?.identifier === pkg.identifier && styles.packageCardSelected,
                                     ]}
                                     onPress={() => setSelectedPackage(pkg)}
+                                    activeOpacity={0.7}
                                 >
-                                    <View style={styles.packageInfo}>
-                                        <Text style={[styles.packageTitle, { color: colors.text }]}>
-                                            {pkg.product.title}
-                                        </Text>
-                                        <Text style={[styles.packagePrice, { color: colors.tint }]}>
-                                            {formatPrice(pkg)} {formatPeriod(pkg)}
-                                        </Text>
+                                    {Platform.OS === 'ios' && (
+                                        <BlurView intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+                                    )}
+                                    <View style={styles.packageContent}>
+                                        <View style={styles.packageInfo}>
+                                            <Text style={styles.packageTitle}>{pkg.product.title}</Text>
+                                            <Text style={styles.packagePrice}>
+                                                {formatPrice(pkg)} {formatPeriod(pkg)}
+                                            </Text>
+                                        </View>
+                                        <View
+                                            style={[
+                                                styles.radioButton,
+                                                selectedPackage?.identifier === pkg.identifier && styles.radioButtonSelected,
+                                            ]}
+                                        >
+                                            {selectedPackage?.identifier === pkg.identifier && (
+                                                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                                            )}
+                                        </View>
                                     </View>
-                                    <View
-                                        style={[
-                                            styles.radioButton,
-                                            selectedPackage?.identifier === pkg.identifier
-                                                ? { backgroundColor: colors.tint }
-                                                : { borderColor: colors.textSecondary, borderWidth: 2 },
-                                        ]}
-                                    >
-                                        {selectedPackage?.identifier === pkg.identifier && (
-                                            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                                        )}
-                                    </View>
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             ))}
                         </View>
                     )}
@@ -194,7 +193,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                     {/* No packages available */}
                     {!isLoading && packages.length === 0 && !error && (
                         <View style={styles.noPackagesContainer}>
-                            <Text style={[styles.noPackagesText, { color: colors.textSecondary }]}>
+                            <Text style={styles.noPackagesText}>
                                 No subscription plans available at the moment.
                             </Text>
                         </View>
@@ -202,33 +201,38 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                 </ScrollView>
 
                 {/* Bottom Actions */}
-                <View style={[styles.bottomActions, { borderTopColor: colors.cardBackground }]}>
+                <View style={styles.bottomActions}>
                     {/* Purchase Button */}
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={[
                             styles.purchaseButton,
-                            { backgroundColor: colors.tint },
                             (isPurchasing || !selectedPackage) && styles.disabledButton,
                         ]}
                         onPress={handlePurchase}
                         disabled={isPurchasing || !selectedPackage}
+                        activeOpacity={0.7}
                     >
                         {isPurchasing ? (
-                            <ActivityIndicator color="#FFFFFF" />
+                            <LoadingDots color="#FFFFFF" size={6} dotSpacing={6} />
                         ) : (
                             <Text style={styles.purchaseButtonText}>
                                 {selectedPackage ? `Subscribe for ${formatPrice(selectedPackage)}` : 'Select a Plan'}
                             </Text>
                         )}
-                    </TouchableOpacity>
+                    </HapticTouchable>
 
                     {/* Restore Button */}
-                    <TouchableOpacity style={styles.restoreButton} onPress={handleRestore} disabled={isPurchasing}>
-                        <Text style={[styles.restoreButtonText, { color: colors.tint }]}>Restore Purchases</Text>
-                    </TouchableOpacity>
+                    <HapticTouchable
+                        style={styles.restoreButton}
+                        onPress={handleRestore}
+                        disabled={isPurchasing}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.restoreButtonText}>Restore Purchases</Text>
+                    </HapticTouchable>
 
                     {/* Terms */}
-                    <Text style={[styles.termsText, { color: colors.textSecondary }]}>
+                    <Text style={styles.termsText}>
                         By subscribing, you agree to our Terms of Service and Privacy Policy. Subscriptions
                         automatically renew unless cancelled at least 24 hours before the end of the current period.
                     </Text>
@@ -241,6 +245,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: '#f2f2f2',
     },
     header: {
         flexDirection: 'row',
@@ -249,7 +254,12 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
     },
     closeButton: {
-        padding: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     content: {
         paddingHorizontal: 20,
@@ -262,27 +272,60 @@ const styles = StyleSheet.create({
     iconCircle: {
         width: 80,
         height: 80,
-        borderRadius: 40,
+        borderRadius: 20,
+        backgroundColor: '#18181b',
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 16,
+        marginBottom: 20,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.2,
+                shadowRadius: 16,
+            },
+            android: {
+                elevation: 8,
+            },
+        }),
     },
     title: {
-        fontSize: 28,
-        fontWeight: '700',
+        fontSize: 32,
+        fontWeight: '800',
+        color: '#111827',
         marginBottom: 8,
         textAlign: 'center',
+        letterSpacing: -0.5,
     },
     subtitle: {
         fontSize: 16,
         textAlign: 'center',
-        lineHeight: 22,
+        lineHeight: 24,
         paddingHorizontal: 20,
+        color: '#6b7280',
     },
-    featuresContainer: {
-        borderRadius: 16,
-        padding: 16,
+    // Features Card
+    featuresCard: {
+        borderRadius: 20,
         marginBottom: 24,
+        overflow: 'hidden',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.4)',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.04,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    featuresContent: {
+        padding: 20,
     },
     featureRow: {
         flexDirection: 'row',
@@ -290,18 +333,21 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
     },
     featureIcon: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#f2f2f2',
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 12,
+        marginRight: 14,
     },
     featureText: {
         flex: 1,
         fontSize: 16,
-        fontWeight: '500',
+        fontWeight: '600',
+        color: '#111827',
     },
+    // Loading
     loadingContainer: {
         alignItems: 'center',
         paddingVertical: 32,
@@ -309,46 +355,80 @@ const styles = StyleSheet.create({
     loadingText: {
         marginTop: 12,
         fontSize: 14,
+        color: '#6b7280',
     },
+    // Error
     errorContainer: {
-        borderRadius: 12,
+        borderRadius: 14,
         padding: 16,
         marginBottom: 16,
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fecaca',
     },
     errorText: {
-        color: '#D32F2F',
+        color: '#dc2626',
         fontSize: 14,
         textAlign: 'center',
+        fontWeight: '500',
     },
+    // Packages
     packagesContainer: {
         gap: 12,
     },
     packageCard: {
+        borderRadius: 16,
+        overflow: 'hidden',
+        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
+        borderWidth: 2,
+        borderColor: 'transparent',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.04,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    packageCardSelected: {
+        borderColor: '#18181b',
+    },
+    packageContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: 'transparent',
+        padding: 18,
     },
     packageInfo: {
         flex: 1,
     },
     packageTitle: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 17,
+        fontWeight: '700',
         marginBottom: 4,
+        color: '#111827',
     },
     packagePrice: {
-        fontSize: 14,
-        fontWeight: '500',
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#18181b',
     },
     radioButton: {
         width: 24,
         height: 24,
         borderRadius: 12,
+        borderWidth: 2,
+        borderColor: '#d1d5db',
         alignItems: 'center',
         justifyContent: 'center',
+        backgroundColor: '#f2f2f2',
+    },
+    radioButtonSelected: {
+        borderColor: '#18181b',
+        backgroundColor: '#18181b',
     },
     noPackagesContainer: {
         alignItems: 'center',
@@ -357,26 +437,42 @@ const styles = StyleSheet.create({
     noPackagesText: {
         fontSize: 14,
         textAlign: 'center',
+        color: '#6b7280',
     },
+    // Bottom Actions
     bottomActions: {
         paddingHorizontal: 20,
         paddingVertical: 16,
         borderTopWidth: 1,
+        borderTopColor: '#e5e7eb',
+        backgroundColor: '#f2f2f2',
     },
     purchaseButton: {
-        height: 52,
-        borderRadius: 12,
+        height: 56,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 12,
+        backgroundColor: '#18181b',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.15,
+                shadowRadius: 12,
+            },
+            android: {
+                elevation: 6,
+            },
+        }),
     },
     disabledButton: {
-        opacity: 0.6,
+        opacity: 0.4,
     },
     purchaseButtonText: {
         color: '#FFFFFF',
         fontSize: 17,
-        fontWeight: '600',
+        fontWeight: '700',
     },
     restoreButton: {
         alignItems: 'center',
@@ -384,12 +480,14 @@ const styles = StyleSheet.create({
     },
     restoreButtonText: {
         fontSize: 15,
-        fontWeight: '500',
+        fontWeight: '600',
+        color: '#6b7280',
     },
     termsText: {
         fontSize: 11,
         textAlign: 'center',
         lineHeight: 16,
         marginTop: 8,
+        color: '#9ca3af',
     },
 });

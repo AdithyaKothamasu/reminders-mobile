@@ -12,9 +12,9 @@ import {
     Switch,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { setupDynamicNotificationCategories } from '../lib/notifications';
 import {
@@ -176,12 +176,12 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
             return (
                 <View style={styles.content}>
                     <View style={styles.header}>
-                        <TouchableOpacity onPress={() => {
+                        <HapticTouchable onPress={() => {
                             setShowAddModal(false);
                             setCustomMinutes('');
                         }}>
                             <Text style={styles.cancelText}>Back</Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
                         <Text style={styles.title}>Add Snooze Option</Text>
                         <View style={{ width: 40 }} />
                     </View>
@@ -196,13 +196,13 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
                             value={customMinutes}
                             onChangeText={setCustomMinutes}
                         />
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={[styles.customAddButton, !customMinutes && styles.customAddButtonDisabled]}
                             onPress={addCustomMinutes}
                             disabled={!customMinutes}
                         >
                             <Text style={styles.customAddText}>Add</Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
                     </View>
 
                     <Text style={styles.presetsLabel}>Or choose a preset:</Text>
@@ -213,7 +213,7 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
                                 o => o.id === generateSnoozeId(preset.minutes)
                             );
                             return (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={index}
                                     style={[styles.presetRow, exists && styles.presetDisabled]}
                                     onPress={() => !exists && addPresetOption(preset)}
@@ -230,7 +230,7 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
                                     {exists && (
                                         <Text style={styles.presetAdded}>Added</Text>
                                     )}
-                                </TouchableOpacity>
+                                </HapticTouchable>
                             );
                         })}
                     </ScrollView>
@@ -241,9 +241,9 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
         return (
             <View style={styles.content}>
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose}>
+                    <HapticTouchable onPress={onClose}>
                         <Text style={styles.cancelText}>Done</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                     <Text style={styles.title}>Customize Snooze</Text>
                     <View style={{ width: 40 }} />
                 </View>
@@ -271,30 +271,30 @@ export function SnoozeSettingsSheet({ visible, onClose }: SnoozeSettingsSheetPro
                                 onValueChange={() => toggleOption(option.id)}
                                 trackColor={{ false: Colors.light.border, true: Colors.light.tint }}
                             />
-                            <TouchableOpacity
+                            <HapticTouchable
                                 onPress={() => removeOption(option.id)}
                                 style={styles.deleteButton}
                             >
                                 <Ionicons name="trash-outline" size={20} color="#FF3B30" />
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         </View>
                     ))}
                 </ScrollView>
 
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.addButton}
                     onPress={() => setShowAddModal(true)}
                 >
                     <Ionicons name="add-circle" size={24} color={Colors.light.tint} />
                     <Text style={styles.addButtonText}>Add Snooze Option</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
 
-                <TouchableOpacity
+                <HapticTouchable
                     style={styles.resetButton}
                     onPress={handleReset}
                 >
                     <Text style={styles.resetButtonText}>Reset to Defaults</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
             </View>
         );
     };

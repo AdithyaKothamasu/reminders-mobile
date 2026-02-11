@@ -5,9 +5,9 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors, ListColorKey, ListColors } from '../constants/Colors';
 import { haptics } from '../utils/haptics';
 import { Button } from './ui/Button';
@@ -72,13 +72,13 @@ export function CreateListModal({
         >
             <View style={styles.container}>
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose}>
+                    <HapticTouchable onPress={onClose}>
                         <Text style={styles.cancelButton}>Cancel</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                     <Text style={styles.headerTitle}>
                         {isEditing ? 'Edit List' : 'New List'}
                     </Text>
-                    <TouchableOpacity onPress={handleSave} disabled={!name.trim()}>
+                    <HapticTouchable onPress={handleSave} disabled={!name.trim()}>
                         <Text
                             style={[
                                 styles.saveButton,
@@ -87,7 +87,7 @@ export function CreateListModal({
                         >
                             Done
                         </Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </View>
 
                 <ScrollView style={styles.content}>
@@ -107,7 +107,7 @@ export function CreateListModal({
                         <Text style={styles.sectionTitle}>Color</Text>
                         <View style={styles.colorGrid}>
                             {(Object.keys(ListColors) as ListColorKey[]).map((colorKey) => (
-                                <TouchableOpacity
+                                <HapticTouchable
                                     key={colorKey}
                                     style={[
                                         styles.colorButton,

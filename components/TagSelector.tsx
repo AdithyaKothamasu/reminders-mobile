@@ -6,15 +6,50 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { Tag, useTags } from '../hooks/useTags';
 import { Id } from '../lib/api';
 import { haptics } from '../utils/haptics';
 import { TAG_COLORS, TagChip } from './TagChip';
 import { BottomSheet } from './ui/BottomSheet';
+
+const DEFAULT_TAG_ICON = 'ion:pricetag-outline';
+
+const TAG_ICON_OPTIONS: (keyof typeof Ionicons.glyphMap)[] = [
+    'pricetag-outline',
+    'bookmark-outline',
+    'star-outline',
+    'flag-outline',
+    'flame-outline',
+    'bulb-outline',
+    'sparkles-outline',
+    'color-palette-outline',
+    'create-outline',
+    'book-outline',
+    'briefcase-outline',
+    'home-outline',
+    'school-outline',
+    'wallet-outline',
+    'musical-notes-outline',
+    'game-controller-outline',
+    'walk-outline',
+    'cafe-outline',
+    'airplane-outline',
+    'rocket-outline',
+    'desktop-outline',
+    'phone-portrait-outline',
+    'videocam-outline',
+    'camera-outline',
+    'mic-outline',
+    'key-outline',
+    'lock-closed-outline',
+    'link-outline',
+    'pin-outline',
+    'megaphone-outline',
+];
 
 interface TagSelectorProps {
     selectedTagIds: Id<'tags'>[];
@@ -56,24 +91,27 @@ export function TagSelector({ selectedTagIds, onTagsChange }: TagSelectorProps) 
                             key={tag._id}
                             name={tag.name}
                             color={tag.color}
+                            icon={tag.icon}
                             selected
                             showRemoveButton
                             onRemove={() => handleRemoveTag(tag._id)}
                         />
                     ))}
 
-                    <TouchableOpacity
+                    <HapticTouchable
                         style={[
                             styles.addButton,
                             { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' },
                         ]}
                         onPress={handleOpenSheet}
+                        accessibilityRole="button"
+                        accessibilityLabel="Select tags"
                     >
                         <Ionicons name="add" size={18} color={colors.tint} />
                         <Text style={[styles.addButtonText, { color: colors.tint }]}>
                             {selectedTags.length === 0 ? 'Add Tag' : 'Add'}
                         </Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </ScrollView>
             </View>
 
@@ -105,13 +143,13 @@ export function TagSelectorSheet({
 }: TagSelectorSheetProps) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
 
     const { tags, createTag } = useTags();
     const [searchQuery, setSearchQuery] = useState('');
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [newTagName, setNewTagName] = useState('');
     const [newTagColor, setNewTagColor] = useState(TAG_COLORS[5]); // Default blue
+    const [newTagIcon, setNewTagIcon] = useState(DEFAULT_TAG_ICON);
 
     const filteredTags = tags.filter((tag: Tag) =>
         tag.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -133,6 +171,7 @@ export function TagSelectorSheet({
         const tagId = await createTag({
             name: newTagName.trim(),
             color: newTagColor,
+            icon: newTagIcon,
         });
 
         // Add newly created tag to selection
@@ -143,6 +182,7 @@ export function TagSelectorSheet({
         // Reset form
         setNewTagName('');
         setNewTagColor(TAG_COLORS[5]);
+        setNewTagIcon(DEFAULT_TAG_ICON);
         setShowCreateForm(false);
     };
 
@@ -150,27 +190,28 @@ export function TagSelectorSheet({
         setSearchQuery('');
         setShowCreateForm(false);
         setNewTagName('');
+        setNewTagIcon(DEFAULT_TAG_ICON);
         onClose();
     };
 
     return (
         <BottomSheet visible={visible} onClose={handleClose}>
-            <View style={styles.sheetHeader}>
-                <TouchableOpacity onPress={handleClose}>
+            <View style={[styles.sheetHeader, { borderBottomColor: colors.separator }]}>
+                <HapticTouchable onPress={handleClose}>
                     <Text style={[styles.cancelButton, { color: colors.tint }]}>Done</Text>
-                </TouchableOpacity>
+                </HapticTouchable>
                 <Text style={[styles.sheetTitle, { color: colors.text }]}>Tags</Text>
-                <TouchableOpacity onPress={() => setShowCreateForm(!showCreateForm)}>
+                <HapticTouchable onPress={() => setShowCreateForm(!showCreateForm)}>
                     <Ionicons
                         name={showCreateForm ? 'close' : 'add'}
                         size={24}
                         color={colors.tint}
                     />
-                </TouchableOpacity>
+                </HapticTouchable>
             </View>
 
             {/* Search Bar */}
-            <View style={[styles.searchContainer, { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }]}>
+            <View style={[styles.searchContainer, { backgroundColor: colors.surfaceSecondary }]}>
                 <Ionicons name="search" size={18} color={colors.textSecondary} />
                 <TextInput
                     style={[styles.searchInput, { color: colors.text }]}
@@ -180,15 +221,15 @@ export function TagSelectorSheet({
                     onChangeText={setSearchQuery}
                 />
                 {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <HapticTouchable onPress={() => setSearchQuery('')}>
                         <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 )}
             </View>
 
             {/* Create New Tag Form */}
             {showCreateForm && (
-                <View style={[styles.createForm, { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' }]}>
+                <View style={[styles.createForm, { backgroundColor: colors.cardBackground }]}>
                     <Text style={[styles.createFormTitle, { color: colors.textSecondary }]}>
                         CREATE NEW TAG
                     </Text>
@@ -198,7 +239,7 @@ export function TagSelectorSheet({
                                 styles.createFormInput,
                                 {
                                     color: colors.text,
-                                    backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7',
+                                    backgroundColor: colors.surfaceSecondary,
                                 },
                             ]}
                             placeholder="Tag name"
@@ -207,7 +248,7 @@ export function TagSelectorSheet({
                             onChangeText={setNewTagName}
                             autoFocus
                         />
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={[
                                 styles.createButton,
                                 { backgroundColor: colors.tint },
@@ -215,36 +256,83 @@ export function TagSelectorSheet({
                             ]}
                             onPress={handleCreateTag}
                             disabled={!newTagName.trim()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Create tag"
                         >
                             <Text style={styles.createButtonText}>Create</Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
+                    </View>
+
+                    {/* Icon Picker */}
+                    <View style={styles.pickerSection}>
+                        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
+                            ICON
+                        </Text>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.iconPicker}
+                        >
+                            {TAG_ICON_OPTIONS.map((iconName) => (
+                                <HapticTouchable
+                                    key={iconName}
+                                    style={[
+                                        styles.iconOption,
+                                        {
+                                            backgroundColor: colors.surfaceSecondary,
+                                            borderColor: newTagIcon === `ion:${iconName}` ? newTagColor : 'transparent',
+                                        },
+                                        newTagIcon === `ion:${iconName}` && styles.iconOptionSelected,
+                                    ]}
+                                    onPress={() => {
+                                        haptics.light();
+                                        setNewTagIcon(`ion:${iconName}`);
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Select icon ${iconName}`}
+                                >
+                                    <Ionicons
+                                        name={iconName}
+                                        size={22}
+                                        color={newTagIcon === `ion:${iconName}` ? newTagColor : colors.textSecondary}
+                                    />
+                                </HapticTouchable>
+                            ))}
+                        </ScrollView>
                     </View>
 
                     {/* Color Picker */}
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.colorPicker}
-                    >
-                        {TAG_COLORS.map((color) => (
-                            <TouchableOpacity
-                                key={color}
-                                style={[
-                                    styles.colorOption,
-                                    { backgroundColor: color },
-                                    newTagColor === color && styles.colorOptionSelected,
-                                ]}
-                                onPress={() => {
-                                    haptics.light();
-                                    setNewTagColor(color);
-                                }}
-                            >
-                                {newTagColor === color && (
-                                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                                )}
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
+                    <View style={styles.pickerSection}>
+                        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
+                            COLOR
+                        </Text>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.colorPicker}
+                        >
+                            {TAG_COLORS.map((color) => (
+                                <HapticTouchable
+                                    key={color}
+                                    style={[
+                                        styles.colorOption,
+                                        { backgroundColor: color },
+                                        newTagColor === color && styles.colorOptionSelected,
+                                    ]}
+                                    onPress={() => {
+                                        haptics.light();
+                                        setNewTagColor(color);
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Select tag color"
+                                >
+                                    {newTagColor === color && (
+                                        <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                                    )}
+                                </HapticTouchable>
+                            ))}
+                        </ScrollView>
+                    </View>
                 </View>
             )}
 
@@ -256,32 +344,47 @@ export function TagSelectorSheet({
                             {searchQuery ? 'No tags found' : 'No tags yet'}
                         </Text>
                         {!showCreateForm && (
-                            <TouchableOpacity onPress={() => setShowCreateForm(true)}>
+                            <HapticTouchable onPress={() => setShowCreateForm(true)}>
                                 <Text style={[styles.emptyAction, { color: colors.tint }]}>
                                     Create your first tag
                                 </Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         )}
                     </View>
                 ) : (
                     filteredTags.map((tag: Tag) => {
                         const isSelected = selectedTagIds.includes(tag._id);
                         return (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 key={tag._id}
                                 style={[
                                     styles.tagRow,
-                                    { backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF' },
+                                    { backgroundColor: colors.cardBackground },
                                 ]}
                                 onPress={() => handleToggleTag(tag._id)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Tag ${tag.name}`}
+                                accessibilityState={{ selected: isSelected }}
                             >
                                 <View style={styles.tagRowLeft}>
                                     <View
                                         style={[
-                                            styles.tagColorIndicator,
-                                            { backgroundColor: tag.color || '#007AFF' },
+                                            styles.tagIconContainer,
+                                            { backgroundColor: tag.color || colors.tint },
                                         ]}
-                                    />
+                                    >
+                                        {tag.icon?.startsWith('ion:') ? (
+                                            <Ionicons
+                                                name={tag.icon.slice(4) as keyof typeof Ionicons.glyphMap}
+                                                size={18}
+                                                color="#FFFFFF"
+                                            />
+                                        ) : tag.icon ? (
+                                            <Text style={styles.tagIconText}>{tag.icon}</Text>
+                                        ) : (
+                                            <Ionicons name="pricetag-outline" size={18} color="#FFFFFF" />
+                                        )}
+                                    </View>
                                     <Text style={[styles.tagName, { color: colors.text }]}>
                                         {tag.name}
                                     </Text>
@@ -289,7 +392,7 @@ export function TagSelectorSheet({
                                 {isSelected && (
                                     <Ionicons name="checkmark" size={22} color={colors.tint} />
                                 )}
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         );
                     })
                 )}
@@ -328,7 +431,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingBottom: 12,
         borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(0,0,0,0.1)',
     },
     sheetTitle: {
         fontSize: 17,
@@ -385,6 +487,34 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '600',
     },
+    pickerSection: {
+        marginBottom: 16,
+    },
+    pickerLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 0.5,
+        marginBottom: 10,
+    },
+    iconPicker: {
+        flexDirection: 'row',
+        gap: 8,
+        paddingBottom: 4,
+    },
+    iconOption: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+    },
+    iconOptionSelected: {
+        borderWidth: 2.5,
+    },
+    iconText: {
+        fontSize: 24,
+    },
     colorPicker: {
         flexDirection: 'row',
         gap: 10,
@@ -417,10 +547,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    tagColorIndicator: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+    tagIconContainer: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tagIconText: {
+        fontSize: 18,
     },
     tagName: {
         fontSize: 16,

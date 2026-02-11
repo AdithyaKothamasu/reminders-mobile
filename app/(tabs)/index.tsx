@@ -1,51 +1,170 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AddButton } from '../../components/AddButton';
+import { DockBar, DockCategory } from '../../components/DockBar';
+import { AnchorPosition, FilterDropdown } from '../../components/FilterDropdown';
 import { EditReminderSheet } from '../../components/EditReminderSheet';
+import { ReminderCard } from '../../components/ReminderCard';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
-import { Reminder, ReminderItem, Tag } from '../../components/ReminderItem';
-import { SmartListType } from '../../components/SmartListCard';
-import { SmartListsGrid } from '../../components/SmartListsGrid';
-import { TagChip } from '../../components/TagChip';
+import { Reminder, Tag } from '../../components/ReminderItem';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { Colors } from '../../constants/Colors';
-import { useReminders, useSmartListCounts } from '../../hooks/useReminders';
-import { Tag as FullTag, useTags } from '../../hooks/useTags';
+import { useColorScheme } from '../../hooks/use-color-scheme';
+import { useAddReminder } from '../../hooks/useAddReminder';
+import { useDockSettings } from '../../hooks/useDockSettings';
+import { useReminders } from '../../hooks/useReminders';
+import { useTags } from '../../hooks/useTags';
+
+// Title mapping for categories
+const CATEGORY_TITLES: Record<DockCategory, string> = {
+  all: 'All Reminders',
+  today: "Today's Plan",
+  scheduled: 'Scheduled',
+  recurring: 'Recurring',
+  completed: 'Completed',
+};
+
+// Category items for the FilterDropdown
+const FILTER_CATEGORIES: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'all', label: 'All', icon: 'grid-outline' },
+  { id: 'today', label: 'Today', icon: 'sunny-outline' },
+  { id: 'scheduled', label: 'Scheduled', icon: 'calendar-outline' },
+  { id: 'recurring', label: 'Recurring', icon: 'repeat-outline' },
+  { id: 'completed', label: 'Completed', icon: 'checkmark-circle-outline' },
+];
 
 export default function RemindersScreen() {
+  const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
-  const router = useRouter();
 
+  const { openAddSheet, isAddingReminder } = useAddReminder();
   const { reminders, toggleCompletion, deleteReminder, updateReminder } = useReminders();
-  const smartListCounts = useSmartListCounts();
   const { tags } = useTags();
+  const { showTagsInDock } = useDockSettings();
+
+  // Dock state
+  const [activeCategory, setActiveCategory] = useState<DockCategory | null>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+
+  // Filter dropdown state
+  const filterButtonRef = useRef<View>(null);
+  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [filterAnchor, setFilterAnchor] = useState<AnchorPosition>({ x: 0, y: 0, width: 0, height: 0 });
+
+  // Detail/Edit state
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedTagFilters, setSelectedTagFilters] = useState<string[]>([]);
 
-  const handleSelectSmartList = (type: SmartListType) => {
-    router.push(`/smart-list/${type}` as any);
-  };
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+  // Category change handler - clears tags
+  const handleCategoryChange = useCallback((category: DockCategory) => {
+    setActiveCategory(category);
+    setSelectedTagIds([]); // Clear tags when selecting a category
   }, []);
 
-  const handleToggleComplete = (reminder: Reminder) => {
+  const handleFilterPress = useCallback(() => {
+    filterButtonRef.current?.measureInWindow((x, y, width, height) => {
+      setFilterAnchor({ x, y, width, height });
+      setShowFilterDropdown(true);
+    });
+  }, []);
+
+  // Tag toggle handler - clears category (filters from ALL reminders)
+  const handleTagToggle = useCallback((tagId: string) => {
+    setActiveCategory(null); // Clear category
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  }, []);
+
+  const handleClearTags = useCallback(() => {
+    setSelectedTagIds([]);
+    setActiveCategory('all');
+  }, []);
+
+  // Filtering logic
+  const filteredReminders = useMemo(() => {
+    if (!reminders) return [];
+
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+
+    let filtered: Reminder[] = [];
+
+    // If tags are selected, filter from ALL reminders (not by category)
+    if (selectedTagIds.length > 0) {
+      filtered = reminders.filter(
+        (r: Reminder) =>
+          !r.isCompleted &&
+          r.tags?.some((tag: Tag) => selectedTagIds.includes(tag._id))
+      );
+    }
+    // Otherwise, filter by category
+    else if (activeCategory) {
+      switch (activeCategory) {
+        case 'today':
+          filtered = reminders.filter(
+            (r: Reminder) =>
+              r.dueAt &&
+              r.dueAt >= startOfDay.getTime() &&
+              r.dueAt <= endOfDay.getTime() &&
+              !r.isCompleted
+          );
+          break;
+        case 'scheduled':
+          filtered = reminders.filter((r: Reminder) => r.dueAt && !r.isCompleted);
+          break;
+        case 'recurring':
+          filtered = reminders.filter((r: Reminder) => r.recurrence && !r.isCompleted);
+          break;
+        case 'completed':
+          filtered = reminders.filter((r: Reminder) => r.isCompleted);
+          break;
+        case 'all':
+        default:
+          filtered = reminders.filter((r: Reminder) => !r.isCompleted);
+          break;
+      }
+    } else {
+      // No category, no tags - show all active
+      filtered = reminders.filter((r: Reminder) => !r.isCompleted);
+    }
+
+    // Sort by due date
+    return filtered.sort((a: Reminder, b: Reminder) => {
+      if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
+      if (a.dueAt) return -1;
+      if (b.dueAt) return 1;
+      return 0;
+    });
+  }, [reminders, activeCategory, selectedTagIds]);
+
+  // Dynamic title
+  const title = useMemo(() => {
+    if (selectedTagIds.length > 0) {
+      const selectedTagNames = tags
+        .filter((t: { _id: string }) => selectedTagIds.includes(t._id))
+        .map((t: { name: string }) => t.name)
+        .join(', ');
+      return selectedTagNames || 'Tagged';
+    }
+    return activeCategory ? CATEGORY_TITLES[activeCategory] : 'All Reminders';
+  }, [activeCategory, selectedTagIds, tags]);
+
+  const handleToggleComplete = useCallback((reminder: Reminder) => {
     toggleCompletion(reminder._id as any, {
       title: reminder.title,
       notes: reminder.notes,
@@ -56,31 +175,31 @@ export default function RemindersScreen() {
       isCompleted: reminder.isCompleted,
       clientId: reminder.clientId || reminder._id,
     });
-  };
+  }, [toggleCompletion]);
 
-  const handleDelete = (id: string) => {
+  const handleDelete = useCallback((id: string) => {
     deleteReminder(id as any);
-  };
+  }, [deleteReminder]);
 
-  const handleTogglePriority = (id: string, newPriority: 'low' | 'medium' | 'high' | 'urgent') => {
-    const reminder = reminders?.find((r: { _id: string }) => r._id === id);
-    if (reminder) {
-      updateReminder({ id: id as any, priority: newPriority });
-    }
-  };
-
-  const handlePressReminder = (reminder: Reminder) => {
+  const handlePressReminder = useCallback((reminder: Reminder) => {
     setSelectedReminder(reminder);
-  };
+  }, []);
 
   const handleEditReminder = () => {
     if (selectedReminder) {
       setEditingReminder(selectedReminder);
-      setSelectedReminder(null); // Close detail sheet
+      setSelectedReminder(null);
     }
   };
 
-  const handleSaveEdit = (data: { title: string; notes?: string; dueAt?: number; priority?: 'low' | 'medium' | 'high' | 'urgent'; recurrence?: any; tagIds?: string[] }) => {
+  const handleSaveEdit = (data: {
+    title: string;
+    notes?: string;
+    dueAt?: number;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    recurrence?: any;
+    tagIds?: string[];
+  }) => {
     if (editingReminder) {
       updateReminder({
         id: editingReminder._id as any,
@@ -92,136 +211,209 @@ export default function RemindersScreen() {
         isCompleted: editingReminder.isCompleted,
         recurrence: data.recurrence,
       });
-      // Note: Tag syncing is handled by the EditReminderSheet via setTagsForReminder
-      // The tagIds are passed for future API integration
     }
   };
 
-  // Filter to show only incomplete reminders, sorted by due date
-  const activeReminders = reminders
-    ? reminders
-      .filter((r: Reminder) => !r.isCompleted)
-      .sort((a: any, b: any) => {
-        if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-        if (a.dueAt) return -1;
-        if (b.dueAt) return 1;
-        return 0;
-      })
-    : [];
-
-  // Apply tag filters
-  const filteredReminders = selectedTagFilters.length > 0
-    ? activeReminders.filter((reminder: Reminder) =>
-      reminder.tags?.some((tag: Tag) => selectedTagFilters.includes(tag._id))
-    )
-    : activeReminders;
-
-  const handleToggleTagFilter = (tagId: string) => {
-    setSelectedTagFilters(prev =>
-      prev.includes(tagId)
-        ? prev.filter(id => id !== tagId)
-        : [...prev, tagId]
-    );
+  const handleSettingsPress = () => {
+    router.push('/(tabs)/settings');
   };
 
-  const handleClearFilters = () => {
-    setSelectedTagFilters([]);
-  };
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    // Reminders hook handles refetch automatically via Convex
+    // Small delay for visual feedback
+    await new Promise(resolve => setTimeout(resolve, 800));
+    setRefreshing(false);
+  }, []);
+
+  // Contextual empty state content
+  const emptyStateContent = useMemo(() => {
+    const states: Record<DockCategory, { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string }> = {
+      all: {
+        icon: 'checkbox-outline',
+        title: 'No Reminders',
+        subtitle: 'Tap the + button to add your first reminder',
+      },
+      today: {
+        icon: 'sunny',
+        title: 'Your day is clear!',
+        subtitle: 'No reminders scheduled for today',
+      },
+      scheduled: {
+        icon: 'calendar-outline',
+        title: 'No Upcoming Reminders',
+        subtitle: 'Schedule a reminder to see it here',
+      },
+      recurring: {
+        icon: 'repeat',
+        title: 'No Recurring Tasks',
+        subtitle: 'Set up repeating reminders for regular tasks',
+      },
+      completed: {
+        icon: 'checkmark-done-circle-outline',
+        title: 'Nothing Completed Yet',
+        subtitle: 'Complete some reminders to see them here',
+      },
+    };
+
+    // If filtering by tags
+    if (selectedTagIds.length > 0) {
+      return {
+        icon: 'pricetag-outline' as keyof typeof Ionicons.glyphMap,
+        title: 'No Tagged Reminders',
+        subtitle: 'No reminders match the selected tags',
+      };
+    }
+
+    return states[activeCategory || 'all'];
+  }, [activeCategory, selectedTagIds]);
 
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <View style={[styles.emptyIconContainer, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-        <Ionicons name="checkbox-outline" size={48} color={colors.textSecondary} />
+      <View style={[styles.emptyIconContainer, {
+        backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      }]}>
+        <Ionicons name={emptyStateContent.icon} size={48} color={colors.textTertiary} />
       </View>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>No Reminders</Text>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>{emptyStateContent.title}</Text>
       <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-        Tap the + button to add your first reminder
+        {emptyStateContent.subtitle}
       </Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Reminders List */}
-      <FlatList
-        data={filteredReminders}
-        keyExtractor={(item) => item._id}
-        renderItem={({ item }) => (
-          <ReminderItem
-            reminder={item}
-            onToggleComplete={handleToggleComplete}
-            onPress={handlePressReminder}
-            onDelete={handleDelete}
-            onTogglePriority={handleTogglePriority}
-          />
-        )}
-        contentContainerStyle={[
-          styles.listContent,
-          filteredReminders.length === 0 && styles.emptyListContent,
-        ]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        ListHeaderComponent={() => (
-          <>
-            {/* Header */}
-            <View style={styles.header}>
-              <Text style={[styles.title, { color: colors.text }]}>Reminders</Text>
-            </View>
+      {/* Fixed header */}
+      <View style={styles.header}>
+        <View style={styles.headerTop}>
+          <HapticTouchable
+            style={styles.settingsButton}
+            onPress={handleSettingsPress}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+          >
+            <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
+          </HapticTouchable>
+        </View>
 
-            {/* Smart Lists */}
-            <SmartListsGrid
-              counts={smartListCounts}
-              onSelectList={handleSelectSmartList}
+        <View style={styles.headerTitleRow}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+          >
+            {title}
+          </Text>
+          <View ref={filterButtonRef} collapsable={false} style={{ flexShrink: 0 }}>
+            <HapticTouchable
+              style={[styles.filterButton, {
+                borderColor: !showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.border,
+                backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
+              }]}
+              activeOpacity={0.7}
+              onPress={handleFilterPress}
+              accessibilityRole="button"
+              accessibilityLabel="Open filters"
+              accessibilityHint="Opens reminder filtering options"
+            >
+              <Text style={[styles.filterButtonText, {
+                color: !showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.textSecondary,
+              }]}>
+                {!showTagsInDock && selectedTagIds.length > 0
+                  ? `Filter (${selectedTagIds.length})`
+                  : 'Filter'}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={12}
+                color={!showTagsInDock && selectedTagIds.length > 0 ? colors.tint : colors.textSecondary}
+              />
+            </HapticTouchable>
+          </View>
+        </View>
+      </View>
+
+      {filteredReminders.length === 0 ? (
+        <View style={[styles.listContent, styles.emptyListContent]}>
+          {renderEmptyState()}
+        </View>
+      ) : (
+        <FlatList
+          data={filteredReminders}
+          keyExtractor={(item) => item._id}
+          renderItem={({ item, index }) => (
+            <ReminderCard
+              reminder={item}
+              onToggleComplete={handleToggleComplete}
+              onPress={handlePressReminder}
+              onDelete={handleDelete}
+              index={index}
             />
+          )}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.tint}
+              colors={[colors.tint]}
+            />
+          }
+        />
+      )}
 
-            {/* Tag Filter Bar */}
-            {tags.length > 0 && (
-              <View style={styles.tagFilterContainer}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.tagFilterScroll}
-                >
-                  {selectedTagFilters.length > 0 && (
-                    <TouchableOpacity
-                      style={[styles.clearFilterButton, { backgroundColor: colors.cardBackground }]}
-                      onPress={handleClearFilters}
-                    >
-                      <Ionicons name="close" size={14} color="#FFFFFF" />
-                      {/* <Text style={styles.clearFilterText}>Clear</Text> */}
-                    </TouchableOpacity>
-                  )}
-                  {tags.map((tag: FullTag) => (
-                    <TagChip
-                      key={tag._id}
-                      name={tag.name}
-                      color={tag.color}
-                      selected={selectedTagFilters.includes(tag._id)}
-                      onPress={() => handleToggleTagFilter(tag._id)}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* Section Header for Recent */}
-            {filteredReminders.length > 0 && (
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                  {selectedTagFilters.length > 0 ? 'Filtered' : 'Recent'}
-                </Text>
-              </View>
-            )}
-          </>
-        )}
-        ListEmptyComponent={null}
-        ItemSeparatorComponent={() => (
-          <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-        )}
+      {/* Bottom Gradient Fade */}
+      <LinearGradient
+        colors={['transparent', colors.background]}
+        style={styles.bottomGradient}
+        pointerEvents="none"
       />
+
+      {/* Add Button (FAB) */}
+      <AddButton onPress={openAddSheet} isActive={isAddingReminder} />
+
+      {/* Dock Bar */}
+      <DockBar
+        activeCategory={activeCategory}
+        selectedTags={selectedTagIds}
+        tags={tags}
+        onCategoryChange={handleCategoryChange}
+        onTagToggle={handleTagToggle}
+        showTags={showTagsInDock}
+      />
+
+      {/* Filter Dropdown */}
+      {showTagsInDock ? (
+        <FilterDropdown
+          visible={showFilterDropdown}
+          onClose={() => setShowFilterDropdown(false)}
+          anchorPosition={filterAnchor}
+          mode="category"
+          categories={FILTER_CATEGORIES}
+          activeCategory={activeCategory}
+          onCategorySelect={(id) => handleCategoryChange(id as DockCategory)}
+        />
+      ) : (
+        <FilterDropdown
+          visible={showFilterDropdown}
+          onClose={() => setShowFilterDropdown(false)}
+          anchorPosition={filterAnchor}
+          mode="tag"
+          tags={tags}
+          selectedTagIds={selectedTagIds}
+          onTagToggle={handleTagToggle}
+          onClearTags={handleClearTags}
+        />
+      )}
 
       {/* Reminder Detail Sheet */}
       <ReminderDetailSheet
@@ -262,25 +454,55 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  // Header styles matching HTML
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24, // px-6
     paddingTop: 8,
-    paddingBottom: 16,
+    paddingBottom: 8,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: 8,
+  },
+  settingsButton: {
+    padding: 8,
+    marginRight: -8,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   title: {
     fontSize: 34,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    flex: 1,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1.5,
+    borderRadius: 8,
+  },
+  filterButtonText: {
+    fontSize: 12,
     fontWeight: '700',
   },
+  // List styles
   listContent: {
-    paddingBottom: 140,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 200, // Extra padding for dock + FAB
   },
   emptyListContent: {
     flex: 1,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 50,
-  },
+  // Empty state
   emptyState: {
     flex: 1,
     justifyContent: 'center',
@@ -305,36 +527,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
-  sectionHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  tagFilterContainer: {
-    paddingTop: 8,
-  },
-  tagFilterScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  clearFilterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  clearFilterText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '500',
+  // Bottom gradient
+  bottomGradient: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 128, // h-32
+    zIndex: 20,
   },
 });
-

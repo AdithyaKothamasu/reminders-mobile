@@ -1,13 +1,22 @@
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+    interpolateColor,
+    useAnimatedStyle,
+    useSharedValue,
+    withSequence,
+    withSpring,
+    withTiming,
+} from 'react-native-reanimated';
 import { Colors } from '../constants/Colors';
 import { haptics } from '../utils/haptics';
 
 interface TagChipProps {
     name: string;
     color?: string;
+    icon?: string;
     selected?: boolean;
     showRemoveButton?: boolean;
     onPress?: () => void;
@@ -47,9 +56,12 @@ function getContrastColor(hexColor: string): string {
     return luminance > 0.5 ? '#000000' : '#FFFFFF';
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function TagChip({
     name,
     color = '#007AFF',
+    icon,
     selected = false,
     showRemoveButton = false,
     onPress,
@@ -61,11 +73,57 @@ export function TagChip({
     const isDark = colorScheme === 'dark';
 
     const isSmall = size === 'small';
+    const ionIconName = icon?.startsWith('ion:')
+        ? (icon.slice(4) as keyof typeof Ionicons.glyphMap)
+        : undefined;
+
+    // Animation values
+    const scale = useSharedValue(1);
+    const selectionProgress = useSharedValue(selected ? 1 : 0);
+    const wasSelected = React.useRef(selected);
+
+    useEffect(() => {
+        // Animate selection change
+        if (selected && !wasSelected.current) {
+            // Pop effect when selecting
+            scale.value = withSequence(
+                withSpring(1.1, { damping: 10, stiffness: 300 }),
+                withSpring(1, { damping: 15, stiffness: 200 })
+            );
+        }
+        selectionProgress.value = withTiming(selected ? 1 : 0, { duration: 200 });
+        wasSelected.current = selected;
+    }, [selected, scale, selectionProgress]);
+
     const textColor = selected ? getContrastColor(color) : colors.text;
-    const backgroundColor = selected
-        ? color
-        : isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-    const borderColor = selected ? color : 'transparent';
+    const unselectedBg = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
+
+    const animatedContainerStyle = useAnimatedStyle(() => {
+        const backgroundColor = interpolateColor(
+            selectionProgress.value,
+            [0, 1],
+            [unselectedBg, color]
+        );
+        const borderColor = interpolateColor(
+            selectionProgress.value,
+            [0, 1],
+            ['transparent', color]
+        );
+
+        return {
+            backgroundColor,
+            borderColor,
+            transform: [{ scale: scale.value }],
+        };
+    });
+
+    const handlePressIn = () => {
+        scale.value = withSpring(0.95, { damping: 15, stiffness: 300 });
+    };
+
+    const handlePressOut = () => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+    };
 
     const handlePress = () => {
         haptics.light();
@@ -78,16 +136,26 @@ export function TagChip({
     };
 
     const content = (
-        <View
+        <Animated.View
             style={[
                 styles.container,
                 isSmall && styles.containerSmall,
-                { backgroundColor, borderColor },
+                animatedContainerStyle,
             ]}
         >
-            {/* Color dot when not selected */}
+            {/* Icon or color dot when not selected */}
             {!selected && (
-                <View style={[styles.colorDot, isSmall && styles.colorDotSmall, { backgroundColor: color }]} />
+                ionIconName ? (
+                    <Ionicons
+                        name={ionIconName}
+                        size={isSmall ? 12 : 14}
+                        color={colors.textSecondary}
+                    />
+                ) : icon ? (
+                    <Text style={[styles.iconEmoji, isSmall && styles.iconEmojiSmall]}>{icon}</Text>
+                ) : (
+                    <View style={[styles.colorDot, isSmall && styles.colorDotSmall, { backgroundColor: color }]} />
+                )
             )}
 
             <Text
@@ -102,22 +170,33 @@ export function TagChip({
             </Text>
 
             {showRemoveButton && (
-                <TouchableOpacity onPress={handleRemove} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}>
+                <Pressable
+                    onPress={handleRemove}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove tag ${name}`}
+                >
                     <Ionicons
                         name="close-circle"
                         size={isSmall ? 14 : 16}
                         color={selected ? textColor : colors.textSecondary}
                     />
-                </TouchableOpacity>
+                </Pressable>
             )}
-        </View>
+        </Animated.View>
     );
 
     if (onPress) {
         return (
-            <TouchableOpacity onPress={handlePress} activeOpacity={0.7}>
+            <AnimatedPressable
+                onPress={handlePress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                accessibilityRole="button"
+                accessibilityLabel={`Tag ${name}`}
+            >
                 {content}
-            </TouchableOpacity>
+            </AnimatedPressable>
         );
     }
 
@@ -149,6 +228,14 @@ const styles = StyleSheet.create({
         width: 6,
         height: 6,
         borderRadius: 3,
+    },
+    iconEmoji: {
+        fontSize: 14,
+        lineHeight: 14,
+    },
+    iconEmojiSmall: {
+        fontSize: 12,
+        lineHeight: 12,
     },
     text: {
         fontSize: 14,

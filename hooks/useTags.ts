@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useCallback } from 'react';
 import { api, Id } from '../lib/api';
+import { generateClientId, getCurrentTimestamp } from '../lib/offline-sync';
 
 /**
  * Tag interface matching backend schema
@@ -10,6 +11,7 @@ export interface Tag {
     userId: Id<'users'>;
     name: string;
     color?: string;
+    icon?: string;
     isDeleted?: boolean;
     createdAt: number;
     updatedAt: number;
@@ -29,10 +31,13 @@ export function useTags() {
 
     // Create a new tag
     const createTag = useCallback(
-        async (input: { name: string; color?: string }) => {
+        async (input: { name: string; color?: string; icon?: string }) => {
             return await createMutation({
                 name: input.name,
                 color: input.color,
+                icon: input.icon,
+                clientId: generateClientId(),
+                updatedAt: getCurrentTimestamp(),
             });
         },
         [createMutation]
@@ -40,11 +45,12 @@ export function useTags() {
 
     // Update an existing tag
     const updateTag = useCallback(
-        async (input: { id: Id<'tags'>; name?: string; color?: string }) => {
+        async (input: { id: Id<'tags'>; name?: string; color?: string; icon?: string }) => {
             const { id, ...updates } = input;
             return await updateMutation({
                 id,
                 ...updates,
+                updatedAt: getCurrentTimestamp(),
             });
         },
         [updateMutation]

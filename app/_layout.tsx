@@ -1,4 +1,3 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
@@ -6,11 +5,15 @@ import { ConvexReactClient, useConvexAuth } from 'convex/react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 import { SubscriptionProvider } from '../components/SubscriptionProvider';
+import { LoadingDots } from '../components/ui/LoadingDots';
+import { DockSettingsProvider } from '../hooks/useDockSettings';
 import { useNotificationActions } from '../hooks/useNotificationActions';
+import { ThemeSettingsProvider, useThemeSettings } from '../hooks/useThemeSettings';
+import { ToastProvider } from '../hooks/useToast';
 import { requestNotificationPermissions } from '../lib/notifications';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
@@ -37,12 +40,12 @@ function useProtectedRoute(isAuthenticated: boolean, isLoading: boolean) {
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to sign-in if not authenticated and not already on auth screen
-      router.replace('/auth/signin');
+      router.replace('/auth/welcome');
     } else if (isAuthenticated && inAuthGroup) {
       // Redirect to home if authenticated but on auth screen
       router.replace('/');
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, router]);
 }
 
 function InitialLayout() {
@@ -75,32 +78,56 @@ function InitialLayout() {
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
+        <LoadingDots color="#6b7280" size={10} dotSpacing={10} />
       </View>
     );
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: Platform.OS === 'ios' ? 'fade_from_bottom' : 'fade',
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/welcome" options={{ headerShown: false }} />
       <Stack.Screen name="auth/signin" options={{ headerShown: false }} />
-      <Stack.Screen name="list/[id]" options={{ headerShown: true }} />
+      <Stack.Screen
+        name="list/[id]"
+        options={{
+          headerShown: true,
+          animation: Platform.OS === 'ios' ? 'slide_from_right' : 'fade_from_bottom',
+        }}
+      />
     </Stack>
   );
 }
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+function ThemedApp() {
+  const { resolvedColorScheme } = useThemeSettings();
 
+  return (
+    <ThemeProvider value={resolvedColorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <SubscriptionProvider>
+        <DockSettingsProvider>
+          <ToastProvider>
+            <InitialLayout />
+            <StatusBar style={resolvedColorScheme === 'dark' ? 'light' : 'dark'} />
+          </ToastProvider>
+        </DockSettingsProvider>
+      </SubscriptionProvider>
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <SubscriptionProvider>
-            <InitialLayout />
-            <StatusBar style="auto" />
-          </SubscriptionProvider>
-        </ThemeProvider>
+        <ThemeSettingsProvider>
+          <ThemedApp />
+        </ThemeSettingsProvider>
       </ConvexAuthProvider>
     </GestureHandlerRootView>
   );

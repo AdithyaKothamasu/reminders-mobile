@@ -4,10 +4,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
     FlatList,
-    RefreshControl,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +13,7 @@ import { EditReminderSheet } from '../../components/EditReminderSheet';
 import { ReminderDetailSheet } from '../../components/ReminderDetailSheet';
 import { Reminder, ReminderItem } from '../../components/ReminderItem';
 import { SmartListType } from '../../components/SmartListCard';
+import { HapticTouchable } from '../../components/ui/HapticTouchable';
 import { Colors } from '../../constants/Colors';
 import { useReminders, useSmartList } from '../../hooks/useReminders';
 
@@ -47,7 +46,6 @@ export default function SmartListScreen() {
     const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
 
     const listType = (type || 'all') as SmartListType;
     const reminders = useSmartList(listType);
@@ -55,14 +53,8 @@ export default function SmartListScreen() {
 
     const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
     const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
-    const [refreshing, setRefreshing] = useState(false);
 
-    const onRefresh = useCallback(async () => {
-        setRefreshing(true);
-        setTimeout(() => setRefreshing(false), 1000);
-    }, []);
-
-    const handleToggleComplete = (reminder: Reminder) => {
+    const handleToggleComplete = useCallback((reminder: Reminder) => {
         toggleCompletion(reminder._id as any, {
             title: reminder.title,
             notes: reminder.notes,
@@ -73,22 +65,22 @@ export default function SmartListScreen() {
             isCompleted: reminder.isCompleted,
             clientId: reminder.clientId || reminder._id,
         });
-    };
+    }, [toggleCompletion]);
 
-    const handleDelete = (id: string) => {
+    const handleDelete = useCallback((id: string) => {
         deleteReminder(id as any);
-    };
+    }, [deleteReminder]);
 
-    const handleTogglePriority = (id: string, newPriority: 'low' | 'medium' | 'high' | 'urgent') => {
+    const handleTogglePriority = useCallback((id: string, newPriority: 'low' | 'medium' | 'high' | 'urgent') => {
         const reminder = reminders?.find((r: { _id: string }) => r._id === id);
         if (reminder) {
             updateReminder({ id: id as any, priority: newPriority });
         }
-    };
+    }, [reminders, updateReminder]);
 
-    const handlePressReminder = (reminder: Reminder) => {
+    const handlePressReminder = useCallback((reminder: Reminder) => {
         setSelectedReminder(reminder);
-    };
+    }, []);
 
     const handleEditReminder = () => {
         if (selectedReminder) {
@@ -123,6 +115,21 @@ export default function SmartListScreen() {
 
     const accentColor = SMART_LIST_COLORS[listType];
 
+    const renderReminderItem = useCallback(
+        ({ item }: { item: Reminder }) => (
+            <ReminderItem
+                reminder={item}
+                onToggleComplete={handleToggleComplete}
+                onPress={handlePressReminder}
+                onDelete={handleDelete}
+                onTogglePriority={handleTogglePriority}
+            />
+        ),
+        [handleDelete, handlePressReminder, handleToggleComplete, handleTogglePriority]
+    );
+
+    const reminderKeyExtractor = useCallback((item: Reminder) => item._id, []);
+
     const renderEmptyState = () => (
         <View style={styles.emptyState}>
             <View style={[styles.emptyIconContainer, { backgroundColor: accentColor + '20' }]}>
@@ -145,9 +152,9 @@ export default function SmartListScreen() {
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <HapticTouchable onPress={() => router.back()} style={styles.backButton}>
                     <Ionicons name="chevron-back" size={28} color={accentColor} />
-                </TouchableOpacity>
+                </HapticTouchable>
                 <View style={styles.titleContainer}>
                     <View style={[styles.titleIcon, { backgroundColor: accentColor }]}>
                         <Ionicons name={SMART_LIST_ICONS[listType]} size={18} color="#FFFFFF" />
@@ -162,23 +169,16 @@ export default function SmartListScreen() {
             {/* Reminders List */}
             <FlatList
                 data={sortedReminders}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => (
-                    <ReminderItem
-                        reminder={item}
-                        onToggleComplete={handleToggleComplete}
-                        onPress={handlePressReminder}
-                        onDelete={handleDelete}
-                        onTogglePriority={handleTogglePriority}
-                    />
-                )}
+                keyExtractor={reminderKeyExtractor}
+                renderItem={renderReminderItem}
+                initialNumToRender={12}
+                maxToRenderPerBatch={12}
+                windowSize={7}
+                removeClippedSubviews
                 contentContainerStyle={[
                     styles.listContent,
                     sortedReminders.length === 0 && styles.emptyListContent,
                 ]}
-                refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-                }
                 ListEmptyComponent={renderEmptyState}
                 ItemSeparatorComponent={() => (
                     <View style={[styles.separator, { backgroundColor: colors.separator }]} />

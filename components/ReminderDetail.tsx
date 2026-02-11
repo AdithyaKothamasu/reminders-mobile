@@ -8,9 +8,9 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors, Priority, PriorityColors } from '../constants/Colors';
 import { formatDateShort, formatTime } from '../utils/date';
 import { haptics } from '../utils/haptics';
@@ -115,13 +115,13 @@ export function ReminderDetail({
         >
             <View style={styles.container}>
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={onClose}>
+                    <HapticTouchable onPress={onClose}>
                         <Text style={styles.cancelButton}>Cancel</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                     <Text style={styles.headerTitle}>
                         {isEditing ? 'Edit Reminder' : 'New Reminder'}
                     </Text>
-                    <TouchableOpacity onPress={handleSave} disabled={!title.trim()}>
+                    <HapticTouchable onPress={handleSave} disabled={!title.trim()}>
                         <Text
                             style={[
                                 styles.saveButton,
@@ -130,7 +130,7 @@ export function ReminderDetail({
                         >
                             Done
                         </Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </View>
 
                 <ScrollView style={styles.content}>
@@ -159,7 +159,7 @@ export function ReminderDetail({
 
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>Due Date</Text>
-                        <TouchableOpacity
+                        <HapticTouchable
                             style={styles.row}
                             onPress={() => {
                                 if (!dueAt) {
@@ -176,10 +176,10 @@ export function ReminderDetail({
                             <Text style={styles.rowText}>
                                 {dueAt ? formatDateShort(dueAt) : 'Add Date'}
                             </Text>
-                        </TouchableOpacity>
+                        </HapticTouchable>
 
                         {dueAt && (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 style={styles.row}
                                 onPress={() => setShowTimePicker(true)}
                             >
@@ -189,11 +189,11 @@ export function ReminderDetail({
                                     color={Colors.light.tint}
                                 />
                                 <Text style={styles.rowText}>{formatTime(dueAt)}</Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         )}
 
                         {dueAt && (
-                            <TouchableOpacity
+                            <HapticTouchable
                                 style={styles.row}
                                 onPress={() => {
                                     setDueAt(undefined);
@@ -208,7 +208,7 @@ export function ReminderDetail({
                                 <Text style={[styles.rowText, { color: Colors.light.destructive }]}>
                                     Remove Date
                                 </Text>
-                            </TouchableOpacity>
+                            </HapticTouchable>
                         )}
                     </View>
 
@@ -217,7 +217,7 @@ export function ReminderDetail({
                         <View style={styles.priorityContainer}>
                             {[Priority.none, Priority.low, Priority.medium, Priority.high].map(
                                 (p) => (
-                                    <TouchableOpacity
+                                    <HapticTouchable
                                         key={p}
                                         style={[
                                             styles.priorityButton,
@@ -250,7 +250,7 @@ export function ReminderDetail({
                                                         ? 'Medium'
                                                         : 'High'}
                                         </Text>
-                                    </TouchableOpacity>
+                                    </HapticTouchable>
                                 )
                             )}
                         </View>

@@ -7,16 +7,17 @@ import {
     Platform,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { HapticTouchable } from './ui/HapticTouchable';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import Animated, {
     useAnimatedStyle,
     useSharedValue,
+    withSequence,
     withSpring,
     withTiming,
 } from 'react-native-reanimated';
-import { Colors } from '../constants/Colors';
 import { formatDate } from '../utils/date';
 import { haptics } from '../utils/haptics';
 
@@ -48,25 +49,44 @@ export function NotificationModal({
     onViewDetails,
     onDismiss,
 }: NotificationModalProps) {
-    const scale = useSharedValue(0);
+    const reducedMotion = useReducedMotion();
+    const scale = useSharedValue(0.96);
+    const translateY = useSharedValue(10);
     const opacity = useSharedValue(0);
 
     useEffect(() => {
         if (visible) {
-            scale.value = withSpring(1, {
-                damping: 15,
-                stiffness: 150,
+            if (reducedMotion) {
+                scale.value = 1;
+                translateY.value = 0;
+                opacity.value = 1;
+                return;
+            }
+
+            scale.value = withSequence(
+                withTiming(1.02, { duration: 130 }),
+                withSpring(1, {
+                    damping: 16,
+                    stiffness: 210,
+                    mass: 0.9,
+                })
+            );
+            translateY.value = withSpring(0, {
+                damping: 18,
+                stiffness: 220,
+                mass: 0.9,
             });
-            opacity.value = withTiming(1, { duration: 200 });
+            opacity.value = withTiming(1, { duration: 180 });
         } else {
-            scale.value = withTiming(0, { duration: 200 });
-            opacity.value = withTiming(0, { duration: 200 });
+            scale.value = withTiming(0.96, { duration: 160 });
+            translateY.value = withTiming(10, { duration: 160 });
+            opacity.value = withTiming(0, { duration: 160 });
         }
-    }, [visible]);
+    }, [opacity, reducedMotion, scale, translateY, visible]);
 
     const animatedCardStyle = useAnimatedStyle(() => {
         return {
-            transform: [{ scale: scale.value }],
+            transform: [{ scale: scale.value }, { translateY: translateY.value }],
         };
     });
 
@@ -83,6 +103,13 @@ export function NotificationModal({
         action();
     };
 
+    const actions = [
+        { icon: 'checkmark', label: 'Complete', color: '#22c55e', onPress: onComplete },
+        { icon: 'time', label: 'Snooze', color: '#3b82f6', onPress: onSnooze },
+        { icon: 'calendar', label: 'Reschedule', color: '#f59e0b', onPress: onReschedule },
+        { icon: 'open-outline', label: 'View', color: '#8b5cf6', onPress: onViewDetails },
+    ];
+
     return (
         <Modal
             visible={visible}
@@ -97,18 +124,22 @@ export function NotificationModal({
                     <View style={styles.androidOverlay} />
                 )}
 
-                <TouchableOpacity
+                <HapticTouchable
                     style={StyleSheet.absoluteFill}
                     activeOpacity={1}
                     onPress={() => handleAction(onDismiss)}
                 />
 
                 <Animated.View style={[styles.card, animatedCardStyle]}>
+                    {/* Header */}
                     <View style={styles.header}>
-                        <Ionicons name="notifications" size={24} color={Colors.light.tint} />
+                        <View style={styles.headerIcon}>
+                            <Ionicons name="notifications" size={20} color="#FFFFFF" />
+                        </View>
                         <Text style={styles.headerTitle}>Reminder</Text>
                     </View>
 
+                    {/* Content */}
                     <View style={styles.content}>
                         <Text style={styles.title}>{data.title}</Text>
                         {data.notes && <Text style={styles.notes}>{data.notes}</Text>}
@@ -117,54 +148,31 @@ export function NotificationModal({
                         )}
                     </View>
 
+                    {/* Actions */}
                     <View style={styles.actions}>
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            onPress={() => handleAction(onComplete)}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: Colors.light.success }]}>
-                                <Ionicons name="checkmark" size={24} color="#FFFFFF" />
-                            </View>
-                            <Text style={styles.actionText}>Complete</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            onPress={() => handleAction(onSnooze)}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: Colors.light.tint }]}>
-                                <Ionicons name="time" size={24} color="#FFFFFF" />
-                            </View>
-                            <Text style={styles.actionText}>Snooze</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            onPress={() => handleAction(onReschedule)}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: Colors.listColors.orange }]}>
-                                <Ionicons name="calendar" size={24} color="#FFFFFF" />
-                            </View>
-                            <Text style={styles.actionText}>Reschedule</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            onPress={() => handleAction(onViewDetails)}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: Colors.listColors.purple }]}>
-                                <Ionicons name="open-outline" size={24} color="#FFFFFF" />
-                            </View>
-                            <Text style={styles.actionText}>View</Text>
-                        </TouchableOpacity>
+                        {actions.map((action) => (
+                            <HapticTouchable
+                                key={action.label}
+                                style={styles.actionButton}
+                                onPress={() => handleAction(action.onPress)}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.actionIcon, { backgroundColor: action.color }]}>
+                                    <Ionicons name={action.icon as any} size={22} color="#FFFFFF" />
+                                </View>
+                                <Text style={styles.actionText}>{action.label}</Text>
+                            </HapticTouchable>
+                        ))}
                     </View>
 
-                    <TouchableOpacity
+                    {/* Dismiss */}
+                    <HapticTouchable
                         style={styles.dismissButton}
                         onPress={() => handleAction(onDismiss)}
+                        activeOpacity={0.7}
                     >
                         <Text style={styles.dismissText}>Dismiss</Text>
-                    </TouchableOpacity>
+                    </HapticTouchable>
                 </Animated.View>
             </Animated.View>
         </Modal>
@@ -176,7 +184,7 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: Colors.light.overlay,
+        backgroundColor: 'rgba(0, 0, 0, 0.3)',
     },
     androidOverlay: {
         ...StyleSheet.absoluteFillObject,
@@ -184,72 +192,102 @@ const styles = StyleSheet.create({
     },
     card: {
         width: width - 48,
-        backgroundColor: Colors.light.cardBackground,
-        borderRadius: 20,
-        padding: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-        elevation: 10,
+        backgroundColor: '#f2f2f2',
+        borderRadius: 24,
+        padding: 24,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 16 },
+                shadowOpacity: 0.2,
+                shadowRadius: 32,
+            },
+            android: {
+                elevation: 16,
+            },
+        }),
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 20,
+    },
+    headerIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: '#18181b',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
     },
     headerTitle: {
         fontSize: 17,
-        fontWeight: '600',
-        color: Colors.light.text,
-        marginLeft: 8,
+        fontWeight: '700',
+        color: '#111827',
     },
     content: {
-        marginBottom: 20,
+        marginBottom: 24,
     },
     title: {
         fontSize: 24,
-        fontWeight: '700',
-        color: Colors.light.text,
+        fontWeight: '800',
+        color: '#111827',
         marginBottom: 8,
+        letterSpacing: -0.5,
     },
     notes: {
         fontSize: 16,
-        color: Colors.light.textSecondary,
+        color: '#6b7280',
         marginBottom: 8,
+        lineHeight: 22,
     },
     dueDate: {
         fontSize: 14,
-        color: Colors.light.textSecondary,
+        color: '#6b7280',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     actions: {
         flexDirection: 'row',
         justifyContent: 'space-around',
-        marginBottom: 16,
+        marginBottom: 20,
     },
     actionButton: {
         alignItems: 'center',
     },
     actionIcon: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 52,
+        height: 52,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 6,
+        marginBottom: 8,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 4,
+            },
+        }),
     },
     actionText: {
         fontSize: 12,
-        color: Colors.light.text,
-        fontWeight: '500',
+        color: '#111827',
+        fontWeight: '600',
     },
     dismissButton: {
         alignItems: 'center',
-        paddingVertical: 12,
+        paddingVertical: 14,
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        borderRadius: 14,
     },
     dismissText: {
         fontSize: 16,
-        color: Colors.light.textSecondary,
-        fontWeight: '500',
+        color: '#6b7280',
+        fontWeight: '600',
     },
 });

@@ -1,14 +1,15 @@
 import React from 'react';
 import {
-    ActivityIndicator,
+    Platform,
     StyleSheet,
     Text,
     TextStyle,
-    TouchableOpacity,
     ViewStyle,
 } from 'react-native';
 import { Colors } from '../../constants/Colors';
-import { haptics } from '../../utils/haptics';
+import { useColorScheme } from '../../hooks/use-color-scheme';
+import { HapticTouchable } from './HapticTouchable';
+import { LoadingDots } from './LoadingDots';
 
 interface ButtonProps {
     title: string;
@@ -31,76 +32,115 @@ export function Button({
     style,
     textStyle,
 }: ButtonProps) {
-    const handlePress = () => {
-        haptics.light();
-        onPress();
+    const colorScheme = useColorScheme();
+    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+
+    // Dynamic colors based on theme
+    const variantStyles = {
+        primary: {
+            container: {
+                backgroundColor: isDark ? colors.text : colors.textInverse === '#FFFFFF' ? '#18181b' : colors.text,
+            },
+            text: {
+                color: isDark ? colors.textInverse : '#FFFFFF',
+            },
+            loadingDotColor: isDark ? colors.textInverse : '#FFFFFF',
+        },
+        secondary: {
+            container: {
+                backgroundColor: 'transparent',
+                borderWidth: 1.5,
+                borderColor: colors.border,
+            },
+            text: {
+                color: colors.text,
+            },
+            loadingDotColor: colors.text,
+        },
+        destructive: {
+            container: {
+                backgroundColor: colors.destructiveBackground,
+                borderWidth: 1,
+                borderColor: colors.destructiveBorder,
+            },
+            text: {
+                color: colors.destructive,
+            },
+            loadingDotColor: colors.destructive,
+        },
     };
 
-    const buttonStyle = [
+    const currentVariant = variantStyles[variant];
+
+    const buttonStyle: ViewStyle[] = [
         styles.button,
         styles[`button_${size}`],
-        styles[`button_${variant}`],
+        currentVariant.container as ViewStyle,
         disabled && styles.button_disabled,
         style,
-    ];
+    ].filter(Boolean) as ViewStyle[];
 
-    const textStyles = [
+    const textStyles: TextStyle[] = [
         styles.text,
         styles[`text_${size}`],
-        styles[`text_${variant}`],
+        currentVariant.text as TextStyle,
         disabled && styles.text_disabled,
         textStyle,
-    ];
+    ].filter(Boolean) as TextStyle[];
 
     return (
-        <TouchableOpacity
+        <HapticTouchable
             style={buttonStyle}
-            onPress={handlePress}
+            onPress={onPress}
             disabled={disabled || loading}
             activeOpacity={0.7}
+            hapticEvent="light"
         >
             {loading ? (
-                <ActivityIndicator
-                    color={variant === 'primary' ? '#FFFFFF' : Colors.light.tint}
+                <LoadingDots
+                    color={currentVariant.loadingDotColor}
+                    size={6}
+                    dotSpacing={6}
                 />
             ) : (
                 <Text style={textStyles}>{title}</Text>
             )}
-        </TouchableOpacity>
+        </HapticTouchable>
     );
 }
 
 const styles = StyleSheet.create({
     button: {
-        borderRadius: 10,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
     },
     button_small: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
     },
     button_medium: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
+        paddingHorizontal: 18,
+        paddingVertical: 12,
     },
     button_large: {
         paddingHorizontal: 24,
-        paddingVertical: 14,
-    },
-    button_primary: {
-        backgroundColor: Colors.light.tint,
-    },
-    button_secondary: {
-        backgroundColor: 'transparent',
-        borderWidth: 1,
-        borderColor: Colors.light.tint,
-    },
-    button_destructive: {
-        backgroundColor: Colors.light.destructive,
+        paddingVertical: 16,
     },
     button_disabled: {
-        opacity: 0.5,
+        opacity: 0.4,
     },
     text: {
         fontWeight: '600',
@@ -112,18 +152,10 @@ const styles = StyleSheet.create({
         fontSize: 16,
     },
     text_large: {
-        fontSize: 18,
-    },
-    text_primary: {
-        color: '#FFFFFF',
-    },
-    text_secondary: {
-        color: Colors.light.tint,
-    },
-    text_destructive: {
-        color: '#FFFFFF',
+        fontSize: 17,
     },
     text_disabled: {
         opacity: 0.5,
     },
 });
+
