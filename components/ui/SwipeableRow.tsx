@@ -6,6 +6,7 @@ import Animated, {
     useAnimatedStyle,
     useSharedValue,
     withSpring,
+    WithSpringConfig,
 } from 'react-native-reanimated';
 import { haptics } from '../../utils/haptics';
 import { HapticTouchable } from './HapticTouchable';
@@ -34,11 +35,15 @@ export function SwipeableRow({
     const translateX = useSharedValue(0);
     const hasTriggeredAction = useSharedValue(false);
 
+    // Overdamped spring — snaps back without any bounce
+    const NO_BOUNCE_SPRING: WithSpringConfig = {
+        damping: 50,
+        stiffness: 300,
+        overshootClamping: true,
+    };
+
     const closeRow = () => {
-        translateX.value = withSpring(0, {
-            damping: 15,
-            stiffness: 150,
-        });
+        translateX.value = withSpring(0, NO_BOUNCE_SPRING);
         hasTriggeredAction.value = false;
     };
 
@@ -66,18 +71,15 @@ export function SwipeableRow({
             if (shouldOpenAction) {
                 const openingLeft = translateX.value > 0;
                 const hasAction = openingLeft ? leftActions.length > 0 : rightActions.length > 0;
-                translateX.value = withSpring(hasAction ? (openingLeft ? ACTION_WIDTH : -ACTION_WIDTH) : 0, {
-                    damping: 15,
-                    stiffness: 150,
-                });
+                translateX.value = withSpring(
+                    hasAction ? (openingLeft ? ACTION_WIDTH : -ACTION_WIDTH) : 0,
+                    NO_BOUNCE_SPRING,
+                );
                 hasTriggeredAction.value = false;
                 return;
             }
 
-            translateX.value = withSpring(0, {
-                damping: 15,
-                stiffness: 150,
-            });
+            translateX.value = withSpring(0, NO_BOUNCE_SPRING);
             hasTriggeredAction.value = false;
         });
 

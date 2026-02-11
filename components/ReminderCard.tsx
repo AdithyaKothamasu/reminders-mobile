@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     GestureResponderEvent,
     Platform,
@@ -246,21 +246,57 @@ export function ReminderCard({
 
     // Press animation
     const scale = useSharedValue(1);
+
+    // --- Pending completion with 2s delay ---
+    const [pendingComplete, setPendingComplete] = useState(false);
+    const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Visual "checked" state: true if already completed OR pending
+    const visuallyChecked = reminder.isCompleted || pendingComplete;
+
     // Completion fade
-    const cardOpacity = useSharedValue(reminder.isCompleted ? 0.5 : 1);
+    const cardOpacity = useSharedValue(visuallyChecked ? 0.5 : 1);
 
     useEffect(() => {
-        cardOpacity.value = withTiming(reminder.isCompleted ? 0.5 : 1, { duration: 250 });
-    }, [reminder.isCompleted, cardOpacity]);
+        cardOpacity.value = withTiming(visuallyChecked ? 0.5 : 1, { duration: 250 });
+    }, [visuallyChecked, cardOpacity]);
+
+    // Cleanup timer on unmount
+    useEffect(() => {
+        return () => {
+            if (pendingTimer.current) clearTimeout(pendingTimer.current);
+        };
+    }, []);
 
     const handlePress = () => {
         haptics.light();
         onPress(reminder);
     };
 
-    const handleToggleComplete = () => {
-        onToggleComplete(reminder);
-    };
+    const handleToggleComplete = useCallback(() => {
+        if (reminder.isCompleted) {
+            // Already completed — uncomplete immediately
+            onToggleComplete(reminder);
+            return;
+        }
+
+        if (pendingComplete) {
+            // User tapped again during the 2s window — cancel
+            if (pendingTimer.current) clearTimeout(pendingTimer.current);
+            pendingTimer.current = null;
+            setPendingComplete(false);
+            return;
+        }
+
+        // Start pending completion: fill the circle now, fire after 2s
+        setPendingComplete(true);
+        pendingTimer.current = setTimeout(() => {
+            onToggleComplete(reminder);
+            // Keep pendingComplete=true so the card stays visually completed
+            // until the parent removes it after the mutation
+            pendingTimer.current = null;
+        }, 2000);
+    }, [reminder, pendingComplete, onToggleComplete]);
 
     const handleDelete = () => {
         haptics.medium();
@@ -346,11 +382,11 @@ export function ReminderCard({
                     <View style={styles.topRow}>
                         <View style={styles.checkboxArea}>
                             <Checkbox
-                                checked={reminder.isCompleted}
+                                checked={visuallyChecked}
                                 onToggle={handleToggleComplete}
                                 color={reminder.listColor || colors.tint}
                                 size={20}
-                                accessibilityLabel={`Mark ${reminder.title} as ${reminder.isCompleted ? 'incomplete' : 'complete'}`}
+                                accessibilityLabel={`Mark ${reminder.title} as ${visuallyChecked ? 'incomplete' : 'complete'}`}
                             />
                         </View>
 
@@ -359,7 +395,7 @@ export function ReminderCard({
                                 style={[
                                     styles.title,
                                     { color: colors.text },
-                                    reminder.isCompleted ? [styles.titleCompleted, { color: colors.textTertiary }] : undefined,
+                                    visuallyChecked ? [styles.titleCompleted, { color: colors.textTertiary }] : undefined,
                                 ]}
                             >
                                 {reminder.title}
@@ -372,7 +408,7 @@ export function ReminderCard({
                     </View>
 
                     {/* Row 2: Notes */}
-                    {hasNotes && !reminder.isCompleted ? (
+                    {hasNotes && !visuallyChecked ? (
                         <View style={styles.notesRow}>
                             <Text
                                 style={[styles.notes, { color: colors.textSecondary }]}
@@ -384,7 +420,7 @@ export function ReminderCard({
                     ) : null}
 
                     {/* Row 3: Date/Time + Type Badge */}
-                    {(hasDueDate || typeBadge) && !reminder.isCompleted ? (
+                    {(hasDueDate || typeBadge) && !visuallyChecked ? (
                         <View style={styles.metaRow}>
                             {hasDueDate ? (
                                 <View style={styles.dateChip}>
@@ -413,7 +449,7 @@ export function ReminderCard({
                     ) : null}
 
                     {/* Row 4: Tags */}
-                    {hasTags && !reminder.isCompleted ? (
+                    {hasTags && !visuallyChecked ? (
                         <View style={styles.tagsRow}>
                             {reminder.tags!.slice(0, 3).map((tag: Tag) => (
                                 <TagChip
@@ -437,7 +473,7 @@ export function ReminderCard({
                     ) : null}
 
                     {/* Row 5: Subtask Indicator */}
-                    {!reminder.isCompleted ? (
+                    {!visuallyChecked ? (
                         <SubtaskIndicator reminderId={reminder._id} />
                     ) : null}
                 </AnimatedPressable>
