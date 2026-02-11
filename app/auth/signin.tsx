@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useState } from 'react';
 import {
+    Image,
     KeyboardAvoidingView,
     Platform,
     StyleSheet,
@@ -277,20 +278,19 @@ export default function SignInScreen() {
                 entering={FadeIn.duration(300)}
                 style={[styles.content, { paddingTop: insets.top + 40 }]}
             >
-                {/* Bell Emoji */}
-                <Animated.Text
+                {/* Logo */}
+                <Animated.Image
                     entering={FadeInDown.delay(100).duration(500)}
-                    style={styles.bellEmoji}
-                >
-                    🔔
-                </Animated.Text>
+                    source={require('../../assets/images/mono-logo.png')}
+                    style={styles.logoImage}
+                />
 
                 {/* Title */}
                 <Animated.Text
                     entering={FadeInUp.delay(200).duration(500)}
                     style={[styles.title, { color: colors.text }]}
                 >
-                    Welcome back
+                    Welcome To mono
                 </Animated.Text>
 
                 {/* Subtitle */}
@@ -398,9 +398,11 @@ const styles = StyleSheet.create({
         borderColor: 'transparent',
     },
     // Typography
-    bellEmoji: {
-        fontSize: 56,
-        textAlign: 'center' as const,
+    logoImage: {
+        width: 80,
+        height: 80,
+        borderRadius: 14,
+        alignSelf: 'center',
         marginBottom: 24,
     },
     title: {
