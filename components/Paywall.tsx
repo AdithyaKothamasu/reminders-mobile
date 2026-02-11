@@ -3,9 +3,9 @@ import { BlurView } from 'expo-blur';
 import React, { useEffect, useState } from 'react';
 import {
     Alert,
+    Image,
     Modal,
     Platform,
-    ScrollView,
     StyleSheet,
     Text,
     View,
@@ -90,11 +90,10 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
     };
 
     const features = [
-        { icon: 'infinite', text: 'Unlimited Reminders' },
-        { icon: 'color-palette', text: 'Custom Themes & Icons' },
         { icon: 'cloud', text: 'Cloud Sync Across Devices' },
-        { icon: 'notifications', text: 'Advanced Notifications' },
-        { icon: 'shield-checkmark', text: 'Priority Support' },
+        { icon: 'repeat', text: 'Powerful Recurring Reminders' },
+        { icon: 'time', text: 'Custom Snooze' },
+        { icon: 'rocket', text: 'Notification Actions' },
     ];
 
     return (
@@ -103,19 +102,22 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                 {/* Header */}
                 <View style={styles.header}>
                     <HapticTouchable onPress={onClose} style={styles.closeButton}>
-                        <Ionicons name="close" size={24} color="#6b7280" />
+                        <Ionicons name="close" size={20} color="#6b7280" />
                     </HapticTouchable>
                 </View>
 
-                <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                <View style={styles.content}>
                     {/* Title Section */}
                     <View style={styles.titleSection}>
                         <View style={styles.iconCircle}>
-                            <Ionicons name="star" size={40} color="#FFFFFF" />
+                            <Image 
+                                source={require('@/assets/images/icon.png')} 
+                                style={styles.logoImage}
+                            />
                         </View>
                         <Text style={styles.title}>Upgrade to Premium</Text>
                         <Text style={styles.subtitle}>
-                            Unlock all features and take your productivity to the next level
+                            Unlock all features
                         </Text>
                     </View>
 
@@ -128,10 +130,10 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                             {features.map((feature, index) => (
                                 <View key={index} style={styles.featureRow}>
                                     <View style={styles.featureIcon}>
-                                        <Ionicons name={feature.icon as any} size={20} color="#18181b" />
+                                        <Ionicons name={feature.icon as any} size={18} color="#18181b" />
                                     </View>
                                     <Text style={styles.featureText}>{feature.text}</Text>
-                                    <Ionicons name="checkmark-circle" size={22} color="#22c55e" />
+                                    <Ionicons name="checkmark-circle" size={20} color="#22c55e" />
                                 </View>
                             ))}
                         </View>
@@ -199,7 +201,7 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
                             </Text>
                         </View>
                     )}
-                </ScrollView>
+                </View>
 
                 {/* Bottom Actions */}
                 <View style={styles.bottomActions}>
@@ -251,64 +253,70 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         justifyContent: 'flex-end',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
     },
     closeButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         backgroundColor: 'rgba(0,0,0,0.05)',
         alignItems: 'center',
         justifyContent: 'center',
     },
     content: {
-        paddingHorizontal: 20,
-        paddingBottom: 20,
+        flex: 1,
+        paddingHorizontal: 16,
+        paddingBottom: 8,
     },
     titleSection: {
         alignItems: 'center',
-        marginBottom: 24,
+        marginBottom: 12,
     },
     iconCircle: {
-        width: 80,
-        height: 80,
-        borderRadius: 20,
+        width: 60,
+        height: 60,
+        borderRadius: 16,
         backgroundColor: '#18181b',
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 20,
+        marginBottom: 12,
+        overflow: 'hidden',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.2,
-                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.15,
+                shadowRadius: 12,
             },
             android: {
-                elevation: 8,
+                elevation: 6,
             },
         }),
     },
+    logoImage: {
+        width: 60,
+        height: 60,
+        resizeMode: 'contain',
+    },
     title: {
-        fontSize: 32,
+        fontSize: 26,
         fontWeight: '800',
         color: '#111827',
-        marginBottom: 8,
+        marginBottom: 4,
         textAlign: 'center',
         letterSpacing: -0.5,
     },
     subtitle: {
-        fontSize: 16,
+        fontSize: 14,
         textAlign: 'center',
-        lineHeight: 24,
-        paddingHorizontal: 20,
+        lineHeight: 20,
         color: '#6b7280',
     },
     // Features Card
     featuresCard: {
-        borderRadius: 20,
-        marginBottom: 24,
+        borderRadius: 16,
+        marginBottom: 12,
         overflow: 'hidden',
         backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
         borderWidth: 1,
@@ -326,59 +334,59 @@ const styles = StyleSheet.create({
         }),
     },
     featuresContent: {
-        padding: 20,
+        padding: 14,
     },
     featureRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 12,
+        paddingVertical: 8,
     },
     featureIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
+        width: 36,
+        height: 36,
+        borderRadius: 10,
         backgroundColor: '#f2f2f2',
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 14,
+        marginRight: 12,
     },
     featureText: {
         flex: 1,
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '600',
         color: '#111827',
     },
     // Loading
     loadingContainer: {
         alignItems: 'center',
-        paddingVertical: 32,
+        paddingVertical: 20,
     },
     loadingText: {
-        marginTop: 12,
-        fontSize: 14,
+        marginTop: 8,
+        fontSize: 13,
         color: '#6b7280',
     },
     // Error
     errorContainer: {
-        borderRadius: 14,
-        padding: 16,
-        marginBottom: 16,
+        borderRadius: 12,
+        padding: 12,
+        marginBottom: 12,
         backgroundColor: '#fef2f2',
         borderWidth: 1,
         borderColor: '#fecaca',
     },
     errorText: {
         color: '#dc2626',
-        fontSize: 14,
+        fontSize: 13,
         textAlign: 'center',
         fontWeight: '500',
     },
     // Packages
     packagesContainer: {
-        gap: 12,
+        gap: 8,
     },
     packageCard: {
-        borderRadius: 16,
+        borderRadius: 14,
         overflow: 'hidden',
         backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
         borderWidth: 2,
@@ -401,19 +409,19 @@ const styles = StyleSheet.create({
     packageContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 18,
+        padding: 14,
     },
     packageInfo: {
         flex: 1,
     },
     packageTitle: {
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: '700',
-        marginBottom: 4,
+        marginBottom: 3,
         color: '#111827',
     },
     packagePrice: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '600',
         color: '#18181b',
     },
@@ -433,27 +441,28 @@ const styles = StyleSheet.create({
     },
     noPackagesContainer: {
         alignItems: 'center',
-        paddingVertical: 32,
+        paddingVertical: 20,
     },
     noPackagesText: {
-        fontSize: 14,
+        fontSize: 13,
         textAlign: 'center',
         color: '#6b7280',
     },
     // Bottom Actions
     bottomActions: {
-        paddingHorizontal: 20,
-        paddingVertical: 16,
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 8,
         borderTopWidth: 1,
         borderTopColor: '#e5e7eb',
         backgroundColor: '#f2f2f2',
     },
     purchaseButton: {
-        height: 56,
-        borderRadius: 16,
+        height: 50,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 12,
+        marginBottom: 8,
         backgroundColor: '#18181b',
         ...Platform.select({
             ios: {
@@ -472,23 +481,23 @@ const styles = StyleSheet.create({
     },
     purchaseButtonText: {
         color: '#FFFFFF',
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: '700',
     },
     restoreButton: {
         alignItems: 'center',
-        paddingVertical: 12,
+        paddingVertical: 8,
     },
     restoreButtonText: {
-        fontSize: 15,
+        fontSize: 13,
         fontWeight: '600',
         color: '#6b7280',
     },
     termsText: {
-        fontSize: 11,
+        fontSize: 9,
         textAlign: 'center',
-        lineHeight: 16,
-        marginTop: 8,
+        lineHeight: 13,
+        marginTop: 4,
         color: '#9ca3af',
     },
 });
