@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Keyboard,
     LayoutAnimation,
+    NativeSyntheticEvent,
     Platform,
     Pressable,
     ScrollView,
@@ -12,6 +13,7 @@ import {
     Switch,
     Text,
     TextInput,
+    TextInputFocusEventData,
     UIManager,
     View,
 } from 'react-native';
@@ -19,11 +21,15 @@ import {
 import { HapticTouchable } from './ui/HapticTouchable';
 import { Colors } from '../constants/Colors';
 import { useColorScheme } from '../hooks/use-color-scheme';
-import { LocalSubtask } from '../hooks/useSubtasks';
+import { useTags } from '../hooks/useTags';
+import { generateLocalSubtaskId, LocalSubtask } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { RecurrenceConfig } from '../types/recurrence';
 import { haptics } from '../utils/haptics';
-import { getRecurrenceLabel } from '../utils/recurrence-utils';
+import {
+    parseNaturalLanguageReminder,
+} from '../utils/natural-language-reminder';
+import { getRecurrenceLabel, isPremiumRecurrence } from '../utils/recurrence-utils';
 import { CalendarPickerModal } from './CalendarPickerModal';
 import { RecurrenceSettingsSheet } from './RecurrenceSettingsSheet';
 import { useSubscriptionContext } from './SubscriptionProvider';
@@ -58,24 +64,154 @@ const priorityOptions: { value: PriorityLevel; label: string }[] = [
     { value: 'urgent', label: 'Urgent' },
 ];
 
+const PARSE_DEBOUNCE_MS = 350;
+const SHEET_OPEN_FOCUS_DELAY_MS = 360;
+const SHEET_OPEN_SETTLE_DELAY_MS = 520;
+const BOTTOM_SPACER_BASE_HEIGHT = 40;
+
+type EditableField =
+    | 'title'
+    | 'notes'
+    | 'dueAt'
+    | 'priority'
+    | 'recurrence'
+    | 'tagIds'
+    | 'subtasks';
+
+type FieldLocks = Record<EditableField, boolean>;
+
+const INITIAL_FIELD_LOCKS: FieldLocks = {
+    title: false,
+    notes: false,
+    dueAt: false,
+    priority: false,
+    recurrence: false,
+    tagIds: false,
+    subtasks: false,
+};
+
+function normalizeInputForField(value: string): string {
+    return value.replace(/\s+/g, ' ').trimStart();
+}
+
 export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetProps) {
     const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
 
     const { isPremium } = useSubscriptionContext();
+    const { tags } = useTags();
     const scrollRef = useRef<ScrollView>(null);
-    const [scrollKey, setScrollKey] = useState(0);
+    const titleInputRef = useRef<TextInput>(null);
+    const naturalLanguageInputRef = useRef<TextInput>(null);
+    const focusedInputHandleRef = useRef<number | null>(null);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-    // Force fresh ScrollView mount when sheet opens to reset any stale insets
+    const scrollToTop = useCallback(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, []);
+
+    const scrollFocusedInputIntoView = useCallback(
+        (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+            focusedInputHandleRef.current = typeof event.target === 'number'
+                ? event.target
+                : null;
+
+            const scrollResponder = scrollRef.current?.getScrollResponder?.() as
+                | {
+                    scrollResponderScrollNativeHandleToKeyboard?: (
+                        nodeHandle: number,
+                        additionalOffset: number,
+                        preventNegativeScrollOffset: boolean
+                    ) => void;
+                }
+                | undefined;
+
+            if (typeof event.target === 'number') {
+                scrollResponder?.scrollResponderScrollNativeHandleToKeyboard?.(
+                    event.target,
+                    116,
+                    true
+                );
+            }
+        },
+        []
+    );
+
+    const handleSubtaskInputFocus = useCallback(
+        (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+            scrollFocusedInputIntoView(event);
+            setTimeout(() => {
+                scrollRef.current?.scrollToEnd({ animated: true });
+            }, 120);
+        },
+        [scrollFocusedInputIntoView]
+    );
+
     useEffect(() => {
-        if (visible) {
-            setScrollKey((k) => k + 1);
-            const timeout = setTimeout(() => {
-                scrollRef.current?.scrollTo({ y: 100, animated: false });
-            }, 150);
-            return () => clearTimeout(timeout);
-        }
+        if (!visible) return;
+
+        scrollToTop();
+
+        const focusTitleTimeout = setTimeout(() => {
+            scrollToTop();
+            titleInputRef.current?.focus();
+        }, SHEET_OPEN_FOCUS_DELAY_MS);
+
+        const settleScrollTimeout = setTimeout(() => {
+            scrollToTop();
+        }, SHEET_OPEN_SETTLE_DELAY_MS);
+
+        return () => {
+            clearTimeout(focusTitleTimeout);
+            clearTimeout(settleScrollTimeout);
+        };
+    }, [visible, scrollToTop]);
+
+    useEffect(() => {
+        const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+        const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+        const showListener = Keyboard.addListener(showEvent, (event) => {
+            setKeyboardHeight(event.endCoordinates.height);
+
+            const focusedHandle = focusedInputHandleRef.current;
+            if (typeof focusedHandle !== 'number') return;
+
+            setTimeout(() => {
+                const scrollResponder = scrollRef.current?.getScrollResponder?.() as
+                    | {
+                        scrollResponderScrollNativeHandleToKeyboard?: (
+                            nodeHandle: number,
+                            additionalOffset: number,
+                            preventNegativeScrollOffset: boolean
+                        ) => void;
+                    }
+                    | undefined;
+
+                scrollResponder?.scrollResponderScrollNativeHandleToKeyboard?.(
+                    focusedHandle,
+                    120,
+                    true
+                );
+            }, 40);
+        });
+
+        const hideListener = Keyboard.addListener(hideEvent, () => {
+            setKeyboardHeight(0);
+        });
+
+        return () => {
+            showListener.remove();
+            hideListener.remove();
+        };
+    }, []);
+
+    useEffect(() => {
+        if (visible) return;
+
+        setKeyboardHeight(0);
+        focusedInputHandleRef.current = null;
     }, [visible]);
 
     const [title, setTitle] = useState('');
@@ -96,6 +232,103 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     // Tags & Subtasks
     const [selectedTagIds, setSelectedTagIds] = useState<Id<'tags'>[]>([]);
     const [subtasks, setSubtasks] = useState<LocalSubtask[]>([]);
+
+    // Natural language state
+    const [showNaturalLanguageComposer, setShowNaturalLanguageComposer] = useState(false);
+    const [naturalLanguageInput, setNaturalLanguageInput] = useState('');
+    const [fieldLocks, setFieldLocks] = useState<FieldLocks>(INITIAL_FIELD_LOCKS);
+
+    const lockField = useCallback((field: EditableField) => {
+        setFieldLocks((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+    }, []);
+
+    const applyParsedFields = useCallback(
+        (parsed: ReturnType<typeof parseNaturalLanguageReminder>): number => {
+            let appliedFieldCount = 0;
+
+            if (!fieldLocks.title && parsed.title) {
+                setTitle(parsed.title);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.notes && parsed.notes) {
+                setNotes(parsed.notes);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.dueAt && parsed.dueAt) {
+                const parsedDate = new Date(parsed.dueAt);
+                setDueDate(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate()));
+                setDueTime(parsed.hasExplicitTime ? parsedDate : null);
+                setShowTimePicker(false);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.priority && parsed.priority) {
+                setPriority(parsed.priority);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.recurrence && parsed.recurrence && (isPremium || !isPremiumRecurrence(parsed.recurrence))) {
+                setRecurrence(parsed.recurrence);
+                setRecurrenceEnabled(true);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.tagIds && parsed.tagIds && parsed.tagIds.length > 0) {
+                setSelectedTagIds(parsed.tagIds);
+                appliedFieldCount += 1;
+            }
+
+            if (!fieldLocks.subtasks && parsed.subtasks && parsed.subtasks.length > 0) {
+                setSubtasks(parsed.subtasks.map((subtask) => ({
+                    id: generateLocalSubtaskId(),
+                    title: subtask.title,
+                    isCompleted: subtask.isCompleted,
+                })));
+                appliedFieldCount += 1;
+            }
+
+            return appliedFieldCount;
+        },
+        [fieldLocks, isPremium]
+    );
+
+    const activeNaturalLanguageInput = naturalLanguageInput.trim();
+
+    useEffect(() => {
+        if (!activeNaturalLanguageInput) {
+            return;
+        }
+
+        const timeout = setTimeout(() => {
+            const parsed = parseNaturalLanguageReminder(activeNaturalLanguageInput, {
+                tags,
+            });
+
+            applyParsedFields(parsed);
+        }, PARSE_DEBOUNCE_MS);
+
+        return () => clearTimeout(timeout);
+    }, [activeNaturalLanguageInput, applyParsedFields, tags]);
+
+    const handleNaturalLanguageChange = (value: string) => {
+        setNaturalLanguageInput(normalizeInputForField(value));
+    };
+
+    const handleOpenNaturalLanguageComposer = () => {
+        haptics.selection();
+        setShowNaturalLanguageComposer(true);
+        setTimeout(() => {
+            naturalLanguageInputRef.current?.focus();
+        }, 100);
+    };
+
+    const handleCloseNaturalLanguageComposer = () => {
+        haptics.selection();
+        setShowNaturalLanguageComposer(false);
+        Keyboard.dismiss();
+    };
 
     // --- Date helpers ---
     const formatDateForCalendar = (date: Date): string => {
@@ -133,6 +366,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     const handleCalendarSelect = (dateString: string) => {
         const selectedDate = parseDateFromCalendar(dateString);
+        lockField('dueAt');
         setDueDate(selectedDate);
         setShowCalendar(false);
     };
@@ -153,12 +387,14 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
 
     const handleTimeChange = (_event: unknown, selectedDate?: Date) => {
         if (selectedDate) {
+            lockField('dueAt');
             setDueTime(selectedDate);
         }
     };
 
     const handleRecurrenceToggle = (value: boolean) => {
         haptics.selection();
+        lockField('recurrence');
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setRecurrenceEnabled(value);
 
@@ -170,6 +406,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
     };
 
     const handleRecurrenceSave = (config: RecurrenceConfig) => {
+        lockField('recurrence');
         setRecurrence(config);
         setRecurrenceEnabled(true);
         setShowRecurrenceSheet(false);
@@ -228,11 +465,24 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
         setShowRecurrenceSheet(false);
         setSelectedTagIds([]);
         setSubtasks([]);
+        setShowNaturalLanguageComposer(false);
+        setNaturalLanguageInput('');
+        setFieldLocks(INITIAL_FIELD_LOCKS);
     };
 
     const handleClose = () => {
         resetForm();
         onClose();
+    };
+
+    const handleTagsChange = (tagIds: Id<'tags'>[]) => {
+        lockField('tagIds');
+        setSelectedTagIds(tagIds);
+    };
+
+    const handleSubtasksChange = (updatedSubtasks: LocalSubtask[]) => {
+        lockField('subtasks');
+        setSubtasks(updatedSubtasks);
     };
 
     const todayString = formatDateForCalendar(new Date());
@@ -260,7 +510,6 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
             </View>
 
             <ScrollView
-                key={scrollKey}
                 ref={scrollRef}
                 style={styles.scrollView}
                 keyboardShouldPersistTaps="handled"
@@ -268,17 +517,20 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                 showsVerticalScrollIndicator={false}
                 bounces={false}
                 contentInsetAdjustmentBehavior="never"
-                automaticallyAdjustKeyboardInsets
                 scrollEventThrottle={16}
             >
                 {/* Title Input */}
                 <TextInput
+                    ref={titleInputRef}
                     style={[styles.titleInput, { color: colors.text }]}
                     placeholder="Title"
                     placeholderTextColor={colors.textTertiary}
                     value={title}
-                    onChangeText={setTitle}
-                    autoFocus
+                    onChangeText={(value) => {
+                        lockField('title');
+                        setTitle(value);
+                    }}
+                    onFocus={scrollFocusedInputIntoView}
                     selectionColor={colors.tint}
                 />
 
@@ -288,11 +540,76 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     placeholder="Notes"
                     placeholderTextColor={colors.textTertiary}
                     value={notes}
-                    onChangeText={setNotes}
+                    onChangeText={(value) => {
+                        lockField('notes');
+                        setNotes(value);
+                    }}
+                    onFocus={scrollFocusedInputIntoView}
                     multiline
                     numberOfLines={2}
                     selectionColor={colors.tint}
                 />
+
+                {/* Natural language shortcut (below title/notes) */}
+                {showNaturalLanguageComposer ? (
+                    <View
+                        style={[
+                            styles.naturalLanguageComposerInline,
+                            { backgroundColor: colors.surfaceSecondary, borderColor: colors.borderLight },
+                        ]}
+                    >
+                        <View style={styles.naturalLanguageInlineHeader}>
+                            <View style={styles.naturalLanguageInlineLabelWrap}>
+                                <Ionicons name="sparkles-outline" size={14} color={colors.tint} />
+                                <Text style={[styles.naturalLanguageInlineLabel, { color: colors.text }]}>
+                                    Smart Input
+                                </Text>
+                            </View>
+                            <Pressable
+                                onPress={handleCloseNaturalLanguageComposer}
+                                style={styles.naturalLanguageInlineClose}
+                            >
+                                <Ionicons name="close" size={16} color={colors.textSecondary} />
+                            </Pressable>
+                        </View>
+
+                        <TextInput
+                            ref={naturalLanguageInputRef}
+                            style={[
+                                styles.naturalLanguageInput,
+                                {
+                                    color: colors.text,
+                                    borderColor: colors.border,
+                                    backgroundColor: colors.cardBackground,
+                                },
+                            ]}
+                            placeholder="Pay rent tomorrow at 9 AM high priority #finance"
+                            placeholderTextColor={colors.textTertiary}
+                            value={naturalLanguageInput}
+                            onChangeText={handleNaturalLanguageChange}
+                            onFocus={scrollFocusedInputIntoView}
+                            multiline
+                            numberOfLines={2}
+                            textAlignVertical="top"
+                            selectionColor={colors.tint}
+                            autoCapitalize="sentences"
+                            autoCorrect={false}
+                        />
+                    </View>
+                ) : (
+                    <Pressable
+                        onPress={handleOpenNaturalLanguageComposer}
+                        style={[
+                            styles.naturalLanguageTrigger,
+                            { backgroundColor: colors.surfaceSecondary, borderColor: colors.borderLight },
+                        ]}
+                    >
+                        <Ionicons name="sparkles-outline" size={15} color={colors.tint} />
+                        <Text style={[styles.naturalLanguageTriggerText, { color: colors.textSecondary }]}>
+                            Write naturally and we will fill the details for you.
+                        </Text>
+                    </Pressable>
+                )}
 
                 {/* WHEN Section */}
                 <View style={styles.section}>
@@ -388,6 +705,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                                     ]}
                                     onPress={() => {
                                         haptics.light();
+                                        lockField('priority');
                                         setPriority(option.value);
                                     }}
                                 >
@@ -410,7 +728,7 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     <View style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
                         <TagSelector
                             selectedTagIds={selectedTagIds}
-                            onTagsChange={setSelectedTagIds}
+                            onTagsChange={handleTagsChange}
                         />
                     </View>
                 </View>
@@ -422,13 +740,19 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                         <SubtaskList
                             mode="local"
                             subtasks={subtasks}
-                            onSubtasksChange={setSubtasks}
+                            onSubtasksChange={handleSubtasksChange}
+                            onInputFocus={handleSubtaskInputFocus}
                         />
                     </View>
                 </View>
 
                 {/* Bottom spacing */}
-                <View style={styles.bottomSpacer} />
+                <View
+                    style={[
+                        styles.bottomSpacer,
+                        { height: BOTTOM_SPACER_BASE_HEIGHT + keyboardHeight },
+                    ]}
+                />
             </ScrollView>
 
             {/* Calendar Picker Modal */}
@@ -509,6 +833,63 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         letterSpacing: 0.3,
         marginBottom: 12,
+    },
+    naturalLanguageTrigger: {
+        borderRadius: 12,
+        borderCurve: 'continuous',
+        borderWidth: 1,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 18,
+    },
+    naturalLanguageTriggerText: {
+        fontSize: 13,
+        fontWeight: '500',
+        lineHeight: 18,
+        flex: 1,
+    },
+    naturalLanguageComposerInline: {
+        borderRadius: 14,
+        borderCurve: 'continuous',
+        borderWidth: 1,
+        padding: 12,
+        marginBottom: 18,
+        gap: 10,
+    },
+    naturalLanguageInlineHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    naturalLanguageInlineLabelWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+    },
+    naturalLanguageInlineLabel: {
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    naturalLanguageInlineClose: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    naturalLanguageInput: {
+        fontSize: 15,
+        minHeight: 74,
+        borderRadius: 12,
+        borderCurve: 'continuous',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderWidth: StyleSheet.hairlineWidth,
+        textAlignVertical: 'top',
     },
 
     // WHEN pills
@@ -601,6 +982,6 @@ const styles = StyleSheet.create({
 
     // Bottom spacer
     bottomSpacer: {
-        height: 40,
+        minHeight: BOTTOM_SPACER_BASE_HEIGHT,
     },
 });

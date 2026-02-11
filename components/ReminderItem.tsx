@@ -200,7 +200,6 @@ export function ReminderItem({
                                 styles.title,
                                 reminder.isCompleted && styles.titleCompleted,
                             ]}
-                            numberOfLines={1}
                         >
                             {reminder.title}
                         </Text>

@@ -21,7 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Colors, PriorityColors, PriorityLevel } from '../constants/Colors';
 import { useColorScheme } from '../hooks/use-color-scheme';
-import { useSubtasks } from '../hooks/useSubtasks';
+import { type Subtask, useSubtasks } from '../hooks/useSubtasks';
 import { Id } from '../lib/api';
 import { formatDate, isOverdue } from '../utils/date';
 import { haptics } from '../utils/haptics';
@@ -91,7 +91,7 @@ function TypeBadge({ label, icon }: { label: string; icon: keyof typeof Ionicons
 function SubtaskIndicator({ reminderId }: { reminderId: string }) {
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme ?? 'light'];
-    const { subtasks, isLoading, toggleComplete } = useSubtasks(reminderId as Id<'subtasks'>);
+    const { subtasks, isLoading, toggleComplete } = useSubtasks(reminderId as Id<'reminders'>);
     const [expanded, setExpanded] = useState(false);
 
     const chevronRotation = useSharedValue(0);
@@ -106,7 +106,7 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
 
     if (isLoading || subtasks.length === 0) return null;
 
-    const completedCount = subtasks.filter((s) => s.isCompleted).length;
+    const completedCount = subtasks.filter((s: Subtask) => s.isCompleted).length;
     const totalCount = subtasks.length;
     const allDone = completedCount === totalCount;
 
@@ -174,7 +174,7 @@ function SubtaskIndicator({ reminderId }: { reminderId: string }) {
                     exiting={FadeOut.duration(150)}
                     style={styles.subtaskExpandedList}
                 >
-                    {subtasks.map((subtask) => (
+                    {subtasks.map((subtask: Subtask) => (
                         <Pressable
                             key={subtask._id}
                             style={styles.subtaskInlineItem}
@@ -361,7 +361,6 @@ export function ReminderCard({
                                     { color: colors.text },
                                     reminder.isCompleted ? [styles.titleCompleted, { color: colors.textTertiary }] : undefined,
                                 ]}
-                                numberOfLines={2}
                             >
                                 {reminder.title}
                             </Text>
