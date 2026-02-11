@@ -21,9 +21,10 @@ import Animated, {
     withTiming
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors as AppColors, PriorityColors, ListColors } from '../../constants/Colors';
+import { Colors as AppColors, PriorityColors, PriorityLevel, ListColors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { haptics } from '../../utils/haptics';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
@@ -93,33 +94,46 @@ interface TaskItem {
     id: string;
     title: string;
     completed: boolean;
+    priority?: PriorityLevel;
+    notes?: string;
     tag?: {
         label: string;
-        color: 'red' | 'blue' | 'purple';
+        color: string;
+        icon?: string;
     };
     time?: string;
+    typeBadge?: {
+        label: string;
+        icon: keyof typeof Ionicons.glyphMap;
+    };
 }
 
-// Sample tasks data matching the design
+// Sample tasks data matching the real ReminderCard design
 const SAMPLE_TASKS: TaskItem[] = [
     {
         id: '1',
         title: 'Q3 Design Review',
         completed: false,
-        tag: { label: 'Priority', color: 'red' },
+        priority: 'high',
+        notes: 'Prepare slides for stakeholders',
         time: '2:00 PM',
+        tag: { label: 'Work', color: '#FF9500' },
+        typeBadge: { label: 'Today', icon: 'sunny' },
     },
     {
         id: '2',
         title: 'Morning meditation',
         completed: true,
-        tag: { label: 'Health', color: 'blue' },
+        tag: { label: 'Health', color: '#2563eb' },
     },
     {
         id: '3',
         title: 'Draft Project Proposal',
         completed: false,
-        tag: { label: 'Deep Work', color: 'purple' },
+        priority: 'medium',
+        notes: 'Include timeline and resource estimates',
+        tag: { label: 'Deep Work', color: '#AF52DE' },
+        typeBadge: { label: 'Scheduled', icon: 'calendar-outline' },
     },
 ];
 
@@ -246,9 +260,6 @@ export default function WelcomeScreen() {
                     <Text style={[styles.heroTitle, { color: colors.textPrimary }]}>
                         Organize{'\n'}your <Text style={[styles.heroTitleMuted, { color: colors.textMuted }]}>chaos.</Text>
                     </Text>
-                    <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
-                        A refined workspace to capture thoughts, track projects, and master your daily rhythm without the noise.
-                    </Text>
                 </Animated.View>
 
                 {/* Task Cards Preview */}
@@ -288,7 +299,7 @@ export default function WelcomeScreen() {
                         {/* Task Items */}
                         <View style={styles.taskList}>
                             {SAMPLE_TASKS.map((task) => (
-                                <TaskItemRow key={task.id} task={task} colors={colors} />
+                                <TaskItemRow key={task.id} task={task} colors={colors} isDark={isDark} />
                             ))}
 
                             {/* New reminder input */}
@@ -340,83 +351,130 @@ export default function WelcomeScreen() {
     );
 }
 
-// Task Item Component
-function TaskItemRow({ task, colors }: { task: TaskItem; colors: WelcomeColors }) {
-    const getTagColors = (color: 'red' | 'blue' | 'purple') => {
-        switch (color) {
-            case 'red':
-                return {
-                    bg: 'rgba(239, 68, 68, 0.1)',
-                    border: 'rgba(239, 68, 68, 0.2)',
-                    text: '#F87171',
-                };
-            case 'blue':
-                return {
-                    bg: 'rgba(59, 130, 246, 0.1)',
-                    border: 'rgba(59, 130, 246, 0.2)',
-                    text: '#60A5FA',
-                };
-            case 'purple':
-                return {
-                    bg: 'rgba(168, 85, 247, 0.1)',
-                    border: 'rgba(168, 85, 247, 0.2)',
-                    text: '#C084FC',
-                };
-        }
-    };
-
-    const tagColors = task.tag ? getTagColors(task.tag.color) : null;
+// Task Item Component — mirrors ReminderCard design
+function TaskItemRow({ task, colors, isDark }: { task: TaskItem; colors: WelcomeColors; isDark: boolean }) {
+    const hasPriority = !!task.priority && task.priority !== 'low' && task.priority !== 'none';
+    const checkboxColor = task.tag?.color ?? '#007AFF';
 
     return (
-        <TouchableOpacity style={styles.taskItem} activeOpacity={0.7}>
-            {/* Checkbox */}
-            <View
-                style={[
-                    styles.checkbox,
-                    { borderColor: colors.border },
-                    task.completed && styles.checkboxCompleted,
-                    task.completed && { backgroundColor: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgba(59, 130, 246, 0.5)' },
-                ]}
-            >
-                {task.completed && (
-                    <Ionicons name="checkmark-sharp" size={10} color="#60A5FA" />
+        <View style={styles.taskItem}>
+            {/* Priority left border accent */}
+            {hasPriority && task.priority && (
+                <View
+                    style={[
+                        styles.priorityBar,
+                        { backgroundColor: PriorityColors[task.priority] },
+                    ]}
+                />
+            )}
+
+            {/* Row 1: Checkbox + Title + Priority indicator */}
+            <View style={styles.taskTopRow}>
+                <View style={styles.taskCheckboxArea}>
+                    <View
+                        style={[
+                            styles.checkbox,
+                            {
+                                borderColor: task.completed ? checkboxColor : (isDark ? '#555' : '#d1d5db'),
+                                backgroundColor: task.completed ? checkboxColor : 'transparent',
+                            },
+                        ]}
+                    >
+                        {task.completed && (
+                            <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                        )}
+                    </View>
+                </View>
+
+                <View style={styles.taskTitleArea}>
+                    <Text
+                        style={[
+                            styles.taskTitle,
+                            { color: colors.textPrimary },
+                            task.completed && styles.taskTitleCompleted,
+                            task.completed && { color: colors.textMuted },
+                        ]}
+                        numberOfLines={1}
+                    >
+                        {task.title}
+                    </Text>
+                </View>
+
+                {hasPriority && task.priority && !task.completed && (
+                    <View style={styles.priorityIndicator}>
+                        {task.priority === 'urgent' ? (
+                            <Ionicons name="warning" size={16} color={PriorityColors[task.priority]} />
+                        ) : (
+                            <Text style={[
+                                styles.priorityExclamation,
+                                { color: PriorityColors[task.priority] },
+                            ]}>
+                                {task.priority === 'medium' ? '!' : '!!'}
+                            </Text>
+                        )}
+                    </View>
                 )}
             </View>
 
-            {/* Task Content */}
-            <View style={[styles.taskContent, task.completed && styles.taskContentCompleted]}>
-                <Text
-                    style={[
-                        styles.taskTitle,
-                        { color: colors.textPrimary },
-                        task.completed && styles.taskTitleCompleted,
-                        task.completed && { color: colors.textMuted },
-                    ]}
-                >
-                    {task.title}
-                </Text>
-                <View style={styles.taskMeta}>
-                    {task.tag && tagColors && (
-                        <View
-                            style={[
-                                styles.tag,
-                                { backgroundColor: tagColors.bg, borderColor: tagColors.border },
-                            ]}
-                        >
-                            <Text style={[styles.tagText, { color: tagColors.text }]}>
-                                {task.tag.label}
+            {/* Row 2: Notes */}
+            {task.notes && !task.completed ? (
+                <View style={styles.taskNotesRow}>
+                    <Text
+                        style={[styles.taskNotes, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                    >
+                        {task.notes}
+                    </Text>
+                </View>
+            ) : null}
+
+            {/* Row 3: Date/Time + Type Badge */}
+            {(task.time || task.typeBadge) && !task.completed ? (
+                <View style={styles.taskMetaRow}>
+                    {task.time ? (
+                        <View style={styles.taskDateChip}>
+                            <Ionicons name="time-outline" size={11} color={colors.textMuted} />
+                            <Text style={[styles.taskDateText, { color: colors.textMuted }]}>
+                                {task.time}
                             </Text>
                         </View>
-                    )}
-                    {task.time && (
-                        <View style={styles.timeContainer}>
-                            <Ionicons name="time-outline" size={12} color={colors.textMuted} />
-                            <Text style={[styles.timeText, { color: colors.textMuted }]}>{task.time}</Text>
+                    ) : null}
+
+                    {task.time && task.typeBadge ? (
+                        <Text style={[styles.taskMetaSeparator, { color: colors.textMuted }]}>·</Text>
+                    ) : null}
+
+                    {task.typeBadge ? (
+                        <View style={[styles.taskTypeBadge, {
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                        }]}>
+                            <Ionicons name={task.typeBadge.icon} size={10} color={colors.textMuted} />
+                            <Text style={[styles.taskTypeBadgeText, { color: colors.textMuted }]}>
+                                {task.typeBadge.label}
+                            </Text>
                         </View>
-                    )}
+                    ) : null}
                 </View>
-            </View>
-        </TouchableOpacity>
+            ) : null}
+
+            {/* Row 4: Tag */}
+            {task.tag && !task.completed ? (
+                <View style={styles.taskTagsRow}>
+                    <View style={[styles.tagChip, {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+                    }]}>
+                        {task.tag.icon ? (
+                            <Text style={styles.tagIcon}>{task.tag.icon}</Text>
+                        ) : (
+                            <View style={[styles.tagDot, { backgroundColor: task.tag.color }]} />
+                        )}
+                        <Text style={[styles.tagName, { color: colors.textPrimary }]}>
+                            {task.tag.label}
+                        </Text>
+                    </View>
+                </View>
+            ) : null}
+        </View>
     );
 }
 
@@ -502,7 +560,7 @@ const styles = StyleSheet.create({
     },
     // Hero Section
     heroSection: {
-        marginBottom: 24,
+        marginBottom: 10,
     },
     heroTitle: {
         fontSize: 48,
@@ -510,7 +568,7 @@ const styles = StyleSheet.create({
         color: COLORS.white,
         letterSpacing: -2,
         lineHeight: 52,
-        marginBottom: 16,
+        marginBottom: 6,
     },
     heroTitleMuted: {
         color: COLORS.textMuted,
@@ -552,19 +610,20 @@ const styles = StyleSheet.create({
     },
     taskCard: {
         backgroundColor: COLORS.card,
-        borderRadius: 16,
+        borderRadius: 14,
+        borderCurve: 'continuous',
         borderWidth: 1,
         borderColor: COLORS.borderLight,
         overflow: 'hidden',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
-                shadowOffset: { width: 0, height: 24 },
-                shadowOpacity: 0.4,
-                shadowRadius: 32,
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.15,
+                shadowRadius: 24,
             },
             android: {
-                elevation: 16,
+                elevation: 8,
             },
         }),
     },
@@ -572,8 +631,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
         borderBottomWidth: 1,
         borderBottomColor: COLORS.border,
         backgroundColor: COLORS.card,
@@ -602,81 +661,151 @@ const styles = StyleSheet.create({
         backgroundColor: '#525252',
     },
     taskList: {
-        padding: 8,
+        borderColor: COLORS.border,
+        borderWidth: 2,
+        padding: 6,
     },
-    // Task Item
+    // Task Item — mirrors ReminderCard styles
     taskItem: {
+        borderRadius: 14,
+        borderCurve: 'continuous',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        gap: 6,
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    // Priority left border accent
+    priorityBar: {
+        position: 'absolute',
+        left: 0,
+        top: 8,
+        bottom: 8,
+        width: 3,
+        borderRadius: 2,
+    },
+    // Top row: checkbox + title + priority
+    taskTopRow: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 12,
-        padding: 12,
-        borderRadius: 12,
+        gap: 10,
+    },
+    taskCheckboxArea: {
+        paddingTop: 1,
     },
     checkbox: {
         width: 20,
         height: 20,
-        borderRadius: 5,
-        borderWidth: 1,
-        borderColor: '#525252',
+        borderRadius: 10,
+        borderWidth: 2,
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 2,
     },
-    checkboxCompleted: {
-        backgroundColor: 'rgba(59, 130, 246, 0.2)',
-        borderColor: 'rgba(59, 130, 246, 0.5)',
-    },
-    taskContent: {
+    taskTitleArea: {
         flex: 1,
-        gap: 6,
-    },
-    taskContentCompleted: {
-        opacity: 0.5,
     },
     taskTitle: {
         fontSize: 15,
-        fontWeight: '400',
-        color: 'rgba(255, 255, 255, 0.85)',
+        fontWeight: '600',
         lineHeight: 20,
     },
     taskTitleCompleted: {
         textDecorationLine: 'line-through',
     },
-    taskMeta: {
+    priorityIndicator: {
+        paddingTop: 2,
+        marginLeft: 4,
+    },
+    priorityExclamation: {
+        fontSize: 16,
+        fontWeight: '900',
+    },
+    // Notes row
+    taskNotesRow: {
+        paddingLeft: 30,
+    },
+    taskNotes: {
+        fontSize: 13,
+        fontWeight: '400',
+        lineHeight: 18,
+    },
+    // Meta row: date/time + type badge
+    taskMetaRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        paddingLeft: 30,
+        gap: 6,
+        flexWrap: 'wrap',
     },
-    tag: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-    },
-    tagText: {
-        fontSize: 10,
-        fontWeight: '500',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-    },
-    timeContainer: {
+    taskDateChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
     },
-    timeText: {
+    taskDateText: {
         fontSize: 12,
-        color: COLORS.textMuted,
+        fontWeight: '500',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    taskMetaSeparator: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    taskTypeBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+        borderCurve: 'continuous',
+    },
+    taskTypeBadgeText: {
+        fontSize: 10,
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+    },
+    // Tags row
+    taskTagsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 4,
+        paddingLeft: 30,
+    },
+    tagChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: 'transparent',
+        gap: 4,
+    },
+    tagDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    tagIcon: {
+        fontSize: 12,
+        lineHeight: 12,
+    },
+    tagName: {
+        fontSize: 12,
+        fontWeight: '500',
     },
     newReminderRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        opacity: 0.6,
+        gap: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        opacity: 0.5,
     },
     newReminderText: {
-        fontSize: 15,
+        fontSize: 14,
         color: COLORS.textMuted,
     },
     // Footer
