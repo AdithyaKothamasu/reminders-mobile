@@ -1,5 +1,5 @@
 import { useConvexAuth } from 'convex/react';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 import {
     ENTITLEMENT_ID,
@@ -102,7 +102,7 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
         syncUser();
     }, [userId, isInitialized]);
 
-    const loadState = async () => {
+    const loadState = useCallback(async () => {
         setIsLoading(true);
         setError(null);
 
@@ -125,9 +125,9 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
 
-    const purchase = async (pkg: PurchasesPackage): Promise<boolean> => {
+    const purchase = useCallback(async (pkg: PurchasesPackage): Promise<boolean> => {
         setIsLoading(true);
         setError(null);
 
@@ -146,9 +146,9 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
             setIsLoading(false);
             return false;
         }
-    };
+    }, []);
 
-    const restore = async (): Promise<boolean> => {
+    const restore = useCallback(async (): Promise<boolean> => {
         setIsLoading(true);
         setError(null);
 
@@ -165,12 +165,12 @@ export function SubscriptionProvider({ children, userId }: SubscriptionProviderP
             setIsLoading(false);
             return false;
         }
-    };
+    }, []);
 
-    const handleSetDebugPremium = async (enabled: boolean) => {
+    const handleSetDebugPremium = useCallback(async (enabled: boolean) => {
         await saveDebugPremium(enabled);
         setIsDebugPremium(enabled);
-    };
+    }, []);
 
     // Compute effective premium status (actual premium OR debug premium in dev mode)
     const effectivePremium = isPremium || (__DEV__ && isDebugPremium);

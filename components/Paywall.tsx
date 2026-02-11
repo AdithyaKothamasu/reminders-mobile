@@ -31,7 +31,8 @@ export function Paywall({ visible, onClose, onPurchaseSuccess }: PaywallProps) {
         if (visible) {
             refresh();
         }
-    }, [visible, refresh]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [visible]);
 
     // Auto-select first package
     useEffect(() => {

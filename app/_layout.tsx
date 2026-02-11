@@ -106,10 +106,15 @@ function InitialLayout() {
 
 function ThemedApp() {
   const { resolvedColorScheme } = useThemeSettings();
+  const { isAuthenticated } = useConvexAuth();
+  
+  // Get user ID from Convex - using isAuthenticated as a proxy for now
+  // You can enhance this to get actual user ID from Convex if available
+  const userId = isAuthenticated ? 'user' : undefined;
 
   return (
     <ThemeProvider value={resolvedColorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SubscriptionProvider>
+      <SubscriptionProvider userId={userId}>
         <DockSettingsProvider>
           <ToastProvider>
             <InitialLayout />
