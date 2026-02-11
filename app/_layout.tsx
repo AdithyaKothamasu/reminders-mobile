@@ -1,4 +1,3 @@
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
@@ -13,6 +12,7 @@ import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import { LoadingDots } from '../components/ui/LoadingDots';
 import { DockSettingsProvider } from '../hooks/useDockSettings';
 import { useNotificationActions } from '../hooks/useNotificationActions';
+import { ThemeSettingsProvider, useThemeSettings } from '../hooks/useThemeSettings';
 import { ToastProvider } from '../hooks/useToast';
 import { requestNotificationPermissions } from '../lib/notifications';
 
@@ -104,22 +104,30 @@ function InitialLayout() {
   );
 }
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+function ThemedApp() {
+  const { resolvedColorScheme } = useThemeSettings();
 
+  return (
+    <ThemeProvider value={resolvedColorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <SubscriptionProvider>
+        <DockSettingsProvider>
+          <ToastProvider>
+            <InitialLayout />
+            <StatusBar style={resolvedColorScheme === 'dark' ? 'light' : 'dark'} />
+          </ToastProvider>
+        </DockSettingsProvider>
+      </SubscriptionProvider>
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ConvexAuthProvider client={convex} storage={asyncStorageAdapter}>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <SubscriptionProvider>
-            <DockSettingsProvider>
-              <ToastProvider>
-                <InitialLayout />
-                <StatusBar style="auto" />
-              </ToastProvider>
-            </DockSettingsProvider>
-          </SubscriptionProvider>
-        </ThemeProvider>
+        <ThemeSettingsProvider>
+          <ThemedApp />
+        </ThemeSettingsProvider>
       </ConvexAuthProvider>
     </GestureHandlerRootView>
   );

@@ -23,7 +23,9 @@ import { LoadingDots } from '../../components/ui/LoadingDots';
 import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useDockSettings } from '../../hooks/useDockSettings';
+import { useThemeSettings } from '../../hooks/useThemeSettings';
 import { ENTITLEMENT_ID } from '../../lib/revenuecat';
+import type { ThemePreference } from '../../lib/theme-settings';
 
 export default function SettingsScreen() {
     const router = useRouter();
@@ -39,9 +41,16 @@ export default function SettingsScreen() {
         setDebugPremium,
     } = useSubscriptionContext();
     const { showTagsInDock, setShowTagsInDock } = useDockSettings();
+    const { themePreference, setThemePreference } = useThemeSettings();
     const [showPaywall, setShowPaywall] = useState(false);
     const [showCustomerCenter, setShowCustomerCenter] = useState(false);
     const [showSnoozeSettings, setShowSnoozeSettings] = useState(false);
+
+    const themeOptions: { label: string; value: ThemePreference; icon: string }[] = [
+        { label: 'Light', value: 'light', icon: 'sunny' },
+        { label: 'Dark', value: 'dark', icon: 'moon' },
+        { label: 'System', value: 'system', icon: 'phone-portrait' },
+    ];
 
     // Get subscription expiration date if available
     const getSubscriptionInfo = () => {
@@ -136,6 +145,64 @@ export default function SettingsScreen() {
                         <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                     </View>
                 </HapticTouchable>
+
+                {/* Appearance Section */}
+                <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>APPEARANCE</Text>
+                <View style={[styles.section, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <View style={styles.row}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#6366f1' }]}>
+                            <Ionicons name="color-palette" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>Theme</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>Choose your preferred appearance</Text>
+                        </View>
+                    </View>
+                    <View style={[styles.themeSelector, {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                    }]}>
+                        {themeOptions.map((option) => (
+                            <HapticTouchable
+                                key={option.value}
+                                style={[
+                                    styles.themeOption,
+                                    themePreference === option.value && [styles.themeOptionActive, {
+                                        backgroundColor: isDark ? '#FFFFFF' : '#18181b',
+                                    }],
+                                ]}
+                                onPress={() => setThemePreference(option.value)}
+                                activeOpacity={0.7}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: themePreference === option.value }}
+                                accessibilityLabel={`${option.label} theme`}
+                            >
+                                <Ionicons
+                                    name={option.icon as any}
+                                    size={16}
+                                    color={themePreference === option.value
+                                        ? (isDark ? '#18181b' : '#FFFFFF')
+                                        : colors.textSecondary
+                                    }
+                                />
+                                <Text style={[
+                                    styles.themeOptionText,
+                                    {
+                                        color: themePreference === option.value
+                                            ? (isDark ? '#18181b' : '#FFFFFF')
+                                            : colors.textSecondary
+                                    },
+                                ]}>
+                                    {option.label}
+                                </Text>
+                            </HapticTouchable>
+                        ))}
+                    </View>
+                </View>
 
                 {/* General Settings Section */}
                 <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>GENERAL</Text>
@@ -462,5 +529,40 @@ const styles = StyleSheet.create({
         marginTop: 24,
         marginBottom: 40,
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    // Theme Selector
+    themeSelector: {
+        flexDirection: 'row',
+        marginHorizontal: 14,
+        marginBottom: 14,
+        borderRadius: 10,
+        padding: 4,
+    },
+    themeOption: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        gap: 6,
+    },
+    themeOptionActive: {
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    themeOptionText: {
+        fontSize: 14,
+        fontWeight: '600',
     },
 });
