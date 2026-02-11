@@ -532,6 +532,8 @@ export function AddReminderSheet({ visible, onClose, onSave }: AddReminderSheetP
                     }}
                     onFocus={scrollFocusedInputIntoView}
                     selectionColor={colors.tint}
+                    multiline
+                    scrollEnabled={false}
                 />
 
                 {/* Notes Input */}
