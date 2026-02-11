@@ -3,7 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import React, { useState } from 'react';
 import {
-    Alert,
     KeyboardAvoidingView,
     Platform,
     StyleSheet,
@@ -12,32 +11,74 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
-import { Colors } from '../../constants/Colors';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { haptics } from '../../utils/haptics';
 
-// Google logo as a simple SVG-like component
-function GoogleLogo() {
-    return (
-        <View style={styles.googleLogo}>
-            <Text style={styles.googleLogoText}>G</Text>
-        </View>
-    );
+const APPLE_REVIEW_LOGIN_ENABLED = process.env.EXPO_PUBLIC_APPLE_REVIEW_LOGIN_ENABLED === 'true';
+const APPLE_REVIEW_EMAIL = process.env.EXPO_PUBLIC_APPLE_REVIEW_EMAIL?.trim().toLowerCase();
+
+function normalizeEmail(value: string): string {
+    return value.trim().toLowerCase();
+}
+
+// Premium theme colors matching welcome screen
+function getThemeColors(isDark: boolean) {
+    if (isDark) {
+        return {
+            background: '#0a0a0a',
+            surface: '#141414',
+            surfaceElevated: '#1a1a1a',
+            text: '#FFFFFF',
+            textSecondary: '#a1a1aa',
+            textMuted: '#52525b',
+            border: 'rgba(255, 255, 255, 0.08)',
+            buttonBg: '#FFFFFF',
+            buttonText: '#000000',
+            inputBg: 'rgba(255, 255, 255, 0.06)',
+            inputBorder: 'rgba(255, 255, 255, 0.10)',
+            error: '#ef4444',
+            accent: '#3b82f6',
+        };
+    }
+    return {
+        background: '#fafaf9',
+        surface: '#FFFFFF',
+        surfaceElevated: '#FFFFFF',
+        text: '#09090b',
+        textSecondary: '#3f3f46',
+        textMuted: '#71717a',
+        border: 'rgba(0, 0, 0, 0.06)',
+        buttonBg: '#18181b',
+        buttonText: '#FFFFFF',
+        inputBg: '#FFFFFF',
+        inputBorder: 'rgba(0, 0, 0, 0.08)',
+        error: '#dc2626',
+        accent: '#2563eb',
+    };
 }
 
 export default function SignInScreen() {
     const colorScheme = useColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
+    const isDark = colorScheme === 'dark';
+    const colors = getThemeColors(isDark);
+    const insets = useSafeAreaInsets();
     const { signIn } = useAuthActions();
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [loading, setLoading] = useState(false);
-    const [googleLoading] = useState(false);
     const [otpSent, setOtpSent] = useState(false);
     const [error, setError] = useState('');
+    const normalizedEmail = normalizeEmail(email);
+    const isAppleReviewFlow =
+        APPLE_REVIEW_LOGIN_ENABLED &&
+        !!APPLE_REVIEW_EMAIL &&
+        normalizedEmail === APPLE_REVIEW_EMAIL;
 
     const handleRequestOtp = async () => {
-        if (!email.trim()) {
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) {
             setError('Please enter your email');
             return;
         }
@@ -47,7 +88,13 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend-otp', { email: email.trim() });
+            if (isAppleReviewFlow) {
+                setOtpSent(true);
+                haptics.success();
+                return;
+            }
+
+            await signIn('resend-otp', { email: trimmedEmail });
             setOtpSent(true);
             haptics.success();
         } catch (err) {
@@ -60,7 +107,8 @@ export default function SignInScreen() {
     };
 
     const handleVerifyOtp = async () => {
-        if (!otp.trim()) {
+        const trimmedOtp = otp.trim();
+        if (!trimmedOtp) {
             setError('Please enter the verification code');
             return;
         }
@@ -70,7 +118,11 @@ export default function SignInScreen() {
             setError('');
             haptics.light();
 
-            await signIn('resend-otp', { email: email.trim(), code: otp.trim() });
+            if (isAppleReviewFlow) {
+                await signIn('apple-review', { identifier: normalizedEmail, otp: trimmedOtp });
+            } else {
+                await signIn('resend-otp', { email: email.trim(), code: trimmedOtp });
+            }
             haptics.success();
         } catch (err) {
             console.error('Verify OTP error:', err);
@@ -81,21 +133,6 @@ export default function SignInScreen() {
         }
     };
 
-    const handleGoogleSignIn = async () => {
-        haptics.light();
-        // TODO: Implement Google Sign-In
-        // This requires:
-        // 1. Install @react-native-google-signin/google-signin
-        // 2. Configure Google Cloud OAuth credentials
-        // 3. Add Google provider to Convex auth
-        // 4. Create a development build (not Expo Go)
-        Alert.alert(
-            'Coming Soon',
-            'Google Sign-In will be available in a future update. Please use email sign-in for now.',
-            [{ text: 'OK' }]
-        );
-    };
-
     // OTP Verification Screen
     if (otpSent) {
         return (
@@ -103,25 +140,55 @@ export default function SignInScreen() {
                 style={[styles.container, { backgroundColor: colors.background }]}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
-                <View style={styles.content}>
-                    <View style={styles.iconContainer}>
-                        <Ionicons name="mail-open-outline" size={56} color={colors.textSecondary} />
-                    </View>
-                    <Text style={[styles.title, { color: colors.text }]}>Check your inbox</Text>
-                    <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                        We&apos;ve sent a 6-digit code to{'\n'}
-                        <Text style={[styles.email, { color: colors.text }]}>{email}</Text>
-                    </Text>
+                <Animated.View
+                    entering={FadeIn.duration(300)}
+                    style={[styles.content, { paddingTop: insets.top + 40 }]}
+                >
+                    {/* Icon */}
+                    <Animated.View
+                        entering={FadeInDown.delay(100).duration(500)}
+                        style={[styles.iconContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+                    >
+                        <Ionicons name="mail-open-outline" size={32} color={colors.textSecondary} />
+                    </Animated.View>
+
+                    {/* Title */}
+                    <Animated.Text
+                        entering={FadeInUp.delay(200).duration(500)}
+                        style={[styles.title, { color: colors.text }]}
+                    >
+                        {isAppleReviewFlow ? 'Enter code' : 'Check your inbox'}
+                    </Animated.Text>
+
+                    {/* Subtitle */}
+                    <Animated.Text
+                        entering={FadeInUp.delay(250).duration(500)}
+                        style={[styles.subtitle, { color: colors.textSecondary }]}
+                    >
+                        {isAppleReviewFlow ? 'Enter the 6-digit code for' : "We've sent a 6-digit code to"}
+                        {'\n'}
+                        <Text style={[styles.emailHighlight, { color: colors.text }]}>{email}</Text>
+                    </Animated.Text>
 
                     {/* OTP Input Card */}
-                    <View style={styles.inputCard}>
-                        {Platform.OS === 'ios' && (
-                            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+                    <Animated.View
+                        entering={FadeInUp.delay(300).duration(500)}
+                        style={[
+                            styles.inputCard,
+                            {
+                                backgroundColor: colors.inputBg,
+                                borderColor: colors.inputBorder,
+                            },
+                            !isDark && styles.inputCardLight,
+                        ]}
+                    >
+                        {Platform.OS === 'ios' && isDark && (
+                            <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
                         )}
                         <TextInput
-                            style={styles.otpInput}
+                            style={[styles.otpInput, { color: colors.text }]}
                             placeholder="000000"
-                            placeholderTextColor="#d1d5db"
+                            placeholderTextColor={colors.textMuted}
                             value={otp}
                             onChangeText={setOtp}
                             keyboardType="number-pad"
@@ -130,46 +197,72 @@ export default function SignInScreen() {
                             maxLength={6}
                             autoFocus
                         />
-                    </View>
+                    </Animated.View>
 
-                    {error ? <Text style={styles.error}>{error}</Text> : null}
+                    {error ? (
+                        <Animated.Text
+                            entering={FadeIn.duration(200)}
+                            style={[styles.error, { color: colors.error }]}
+                        >
+                            {error}
+                        </Animated.Text>
+                    ) : null}
 
-                    <TouchableOpacity
-                        style={[styles.button, (loading || otp.length < 6) && styles.buttonDisabled]}
-                        onPress={handleVerifyOtp}
-                        disabled={loading || otp.length < 6}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityLabel="Verify code"
-                    >
-                        <Text style={styles.buttonText}>
-                            {loading ? 'Verifying...' : 'Verify Code'}
-                        </Text>
-                    </TouchableOpacity>
+                    {/* Verify Button */}
+                    <Animated.View entering={FadeInUp.delay(350).duration(500)}>
+                        <TouchableOpacity
+                            style={[
+                                styles.button,
+                                { backgroundColor: colors.buttonBg },
+                                (loading || otp.length < 6) && styles.buttonDisabled
+                            ]}
+                            onPress={handleVerifyOtp}
+                            disabled={loading || otp.length < 6}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Verify code"
+                        >
+                            <Text style={[styles.buttonText, { color: colors.buttonText }]}>
+                                {loading ? 'Verifying...' : 'Verify Code'}
+                            </Text>
+                            {!loading && <Ionicons name="arrow-forward" size={18} color={colors.buttonText} />}
+                        </TouchableOpacity>
+                    </Animated.View>
 
-                    <TouchableOpacity
-                        onPress={() => {
-                            setOtpSent(false);
-                            setOtp('');
-                            setError('');
-                        }}
-                        style={styles.linkContainer}
-                        accessibilityRole="button"
-                        accessibilityLabel="Use different email"
-                    >
-                        <Text style={styles.link}>Use different email</Text>
-                    </TouchableOpacity>
+                    {/* Secondary Actions */}
+                    <Animated.View entering={FadeInUp.delay(400).duration(500)} style={styles.secondaryActions}>
+                        <TouchableOpacity
+                            onPress={() => {
+                                setOtpSent(false);
+                                setOtp('');
+                                setError('');
+                            }}
+                            style={styles.linkContainer}
+                            accessibilityRole="button"
+                            accessibilityLabel="Use different email"
+                        >
+                            <Text style={[styles.link, { color: colors.textSecondary }]}>Use different email</Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity
-                        onPress={handleRequestOtp}
-                        disabled={loading}
-                        style={styles.resendContainer}
-                        accessibilityRole="button"
-                        accessibilityLabel="Resend verification code"
-                    >
-                        <Text style={styles.resendLink}>Resend code</Text>
-                    </TouchableOpacity>
-                </View>
+                        {isAppleReviewFlow ? (
+                            <Text style={[styles.reviewHint, { color: colors.textMuted }]}>
+                                Use the static review code provided in App Store Connect review notes.
+                            </Text>
+                        ) : (
+                            <TouchableOpacity
+                                onPress={handleRequestOtp}
+                                disabled={loading}
+                                style={styles.resendContainer}
+                                accessibilityRole="button"
+                                accessibilityLabel="Resend verification code"
+                            >
+                                <Text style={[styles.resendLink, { color: colors.textMuted }]}>
+                                    Didn&apos;t receive it? <Text style={{ color: colors.accent }}>Resend</Text>
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </Animated.View>
+                </Animated.View>
             </KeyboardAvoidingView>
         );
     }
@@ -180,77 +273,105 @@ export default function SignInScreen() {
             style={[styles.container, { backgroundColor: colors.background }]}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-            <View style={styles.content}>
-                <View style={styles.iconContainer}>
-                    <Ionicons name="notifications-outline" size={56} color={colors.textSecondary} />
-                </View>
+            <Animated.View
+                entering={FadeIn.duration(300)}
+                style={[styles.content, { paddingTop: insets.top + 40 }]}
+            >
+                {/* Bell Emoji */}
+                <Animated.Text
+                    entering={FadeInDown.delay(100).duration(500)}
+                    style={styles.bellEmoji}
+                >
+                    🔔
+                </Animated.Text>
 
-                <Text style={[styles.title, { color: colors.text }]}>Welcome back</Text>
-                <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                {/* Title */}
+                <Animated.Text
+                    entering={FadeInUp.delay(200).duration(500)}
+                    style={[styles.title, { color: colors.text }]}
+                >
+                    Welcome back
+                </Animated.Text>
+
+                {/* Subtitle */}
+                <Animated.Text
+                    entering={FadeInUp.delay(250).duration(500)}
+                    style={[styles.subtitle, { color: colors.textSecondary }]}
+                >
                     Sign in to sync your reminders{'\n'}across all your devices
-                </Text>
+                </Animated.Text>
 
                 {/* Email Input Card */}
-                <View style={styles.inputCard}>
-                    {Platform.OS === 'ios' && (
-                        <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+                <Animated.View
+                    entering={FadeInUp.delay(300).duration(500)}
+                    style={[
+                        styles.inputCard,
+                        {
+                            backgroundColor: colors.inputBg,
+                            borderColor: colors.inputBorder,
+                        },
+                        !isDark && styles.inputCardLight,
+                    ]}
+                >
+                    {Platform.OS === 'ios' && isDark && (
+                        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
                     )}
-                    <TextInput
-                        style={styles.input}
-                        placeholder="you@example.com"
-                        placeholderTextColor="#9ca3af"
-                        value={email}
-                        onChangeText={setEmail}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoComplete="email"
-                        autoCorrect={false}
-                    />
-                </View>
+                    <View style={styles.inputRow}>
+                        <Ionicons name="mail-outline" size={20} color={colors.textMuted} />
+                        <TextInput
+                            style={[styles.input, { color: colors.text }]}
+                            placeholder="you@example.com"
+                            placeholderTextColor={colors.textMuted}
+                            value={email}
+                            onChangeText={setEmail}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoComplete="email"
+                            autoCorrect={false}
+                        />
+                    </View>
+                </Animated.View>
 
-                {error ? <Text style={styles.error}>{error}</Text> : null}
+                {error ? (
+                    <Animated.Text
+                        entering={FadeIn.duration(200)}
+                        style={[styles.error, { color: colors.error }]}
+                    >
+                        {error}
+                    </Animated.Text>
+                ) : null}
 
-                <TouchableOpacity
-                    style={[styles.button, (loading || !email.trim()) && styles.buttonDisabled]}
-                    onPress={handleRequestOtp}
-                    disabled={loading || !email.trim()}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue with email"
+                {/* Continue Button */}
+                <Animated.View entering={FadeInUp.delay(350).duration(500)}>
+                    <TouchableOpacity
+                        style={[
+                            styles.button,
+                            { backgroundColor: colors.buttonBg },
+                            (loading || !email.trim()) && styles.buttonDisabled
+                        ]}
+                        onPress={handleRequestOtp}
+                        disabled={loading || !email.trim()}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Continue with email"
+                    >
+                        <Text style={[styles.buttonText, { color: colors.buttonText }]}>
+                            {loading ? 'Sending...' : 'Continue'}
+                        </Text>
+                        {!loading && <Ionicons name="arrow-forward" size={18} color={colors.buttonText} />}
+                    </TouchableOpacity>
+                </Animated.View>
+
+                {/* Privacy Policy */}
+                <Animated.Text
+                    entering={FadeInUp.delay(400).duration(500)}
+                    style={[styles.privacyText, { color: colors.textMuted }]}
                 >
-                    <Text style={styles.buttonText}>
-                        {loading ? 'Sending...' : 'Continue with Email'}
-                    </Text>
-                </TouchableOpacity>
-
-                {/* Divider */}
-                <View style={styles.dividerContainer}>
-                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                    <Text style={[styles.dividerText, { color: colors.textSecondary }]}>or</Text>
-                    <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                </View>
-
-                {/* Google Sign-In Button */}
-                <TouchableOpacity
-                    style={styles.googleButton}
-                    onPress={handleGoogleSignIn}
-                    disabled={googleLoading}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue with Google"
-                >
-                    <GoogleLogo />
-                    <Text style={styles.googleButtonText}>
-                        {googleLoading ? 'Signing in...' : 'Continue with Google'}
-                    </Text>
-                </TouchableOpacity>
-
-                <Text style={[styles.privacyText, { color: colors.textSecondary }]}>
                     By continuing, you agree to our{'\n'}
-                    <Text style={[styles.privacyLink, { color: colors.text }]}>Terms of Service</Text> and{' '}
-                    <Text style={[styles.privacyLink, { color: colors.text }]}>Privacy Policy</Text>
-                </Text>
-            </View>
+                    <Text style={[styles.privacyLink, { color: colors.textSecondary }]}>Terms of Service</Text> and{' '}
+                    <Text style={[styles.privacyLink, { color: colors.textSecondary }]}>Privacy Policy</Text>
+                </Animated.Text>
+            </Animated.View>
         </KeyboardAvoidingView>
     );
 }
@@ -262,81 +383,103 @@ const styles = StyleSheet.create({
     content: {
         flex: 1,
         justifyContent: 'center',
-        paddingHorizontal: 32,
+        paddingHorizontal: 28,
     },
+    // Icon
     iconContainer: {
+        width: 64,
+        height: 64,
+        borderRadius: 16,
         alignItems: 'center',
+        justifyContent: 'center',
+        alignSelf: 'center',
+        marginBottom: 28,
+        borderWidth: 1,
+        borderColor: 'transparent',
+    },
+    // Typography
+    bellEmoji: {
+        fontSize: 56,
+        textAlign: 'center' as const,
         marginBottom: 24,
     },
     title: {
-        fontSize: 34,
-        fontWeight: '800',
-        letterSpacing: -0.5,
-        color: '#111827',
+        fontSize: 32,
+        fontWeight: '700',
+        letterSpacing: -0.8,
         textAlign: 'center',
         marginBottom: 12,
     },
     subtitle: {
-        fontSize: 17,
+        fontSize: 16,
+        fontWeight: '400',
         textAlign: 'center',
-        marginBottom: 40,
+        marginBottom: 36,
         lineHeight: 24,
+    },
+    emailHighlight: {
+        fontWeight: '600',
     },
     // Input Card
     inputCard: {
-        borderRadius: 16,
+        borderRadius: 14,
         overflow: 'hidden',
-        backgroundColor: Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.4)',
         marginBottom: 16,
+    },
+    inputCardLight: {
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.06,
-                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.04,
+                shadowRadius: 8,
             },
             android: {
                 elevation: 2,
             },
         }),
     },
+    inputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        gap: 12,
+    },
     input: {
-        fontSize: 17,
+        flex: 1,
+        fontSize: 16,
         fontWeight: '500',
-        color: '#111827',
-        paddingVertical: 18,
-        paddingHorizontal: 20,
+        paddingVertical: 16,
     },
     otpInput: {
         textAlign: 'center',
-        fontSize: 32,
-        letterSpacing: 12,
-        fontWeight: '700',
-        color: '#111827',
-        paddingVertical: 20,
+        fontSize: 28,
+        letterSpacing: 8,
+        fontWeight: '600',
+        paddingVertical: 18,
         paddingHorizontal: 20,
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     error: {
         fontSize: 14,
         fontWeight: '500',
-        color: '#dc2626',
         textAlign: 'center',
         marginBottom: 16,
     },
     // Button
     button: {
-        backgroundColor: '#18181b',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
         borderRadius: 14,
         paddingVertical: 16,
-        alignItems: 'center',
         ...Platform.select({
             ios: {
                 shadowColor: '#000',
                 shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.15,
+                shadowOpacity: 0.12,
                 shadowRadius: 12,
             },
             android: {
@@ -348,96 +491,46 @@ const styles = StyleSheet.create({
         opacity: 0.4,
     },
     buttonText: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: '#FFFFFF',
-    },
-    // Divider
-    dividerContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginVertical: 24,
-    },
-    dividerLine: {
-        flex: 1,
-        height: 1,
-    },
-    dividerText: {
-        fontSize: 14,
-        fontWeight: '500',
-        paddingHorizontal: 16,
-    },
-    // Google Button
-    googleButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        paddingVertical: 16,
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        gap: 12,
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.06,
-                shadowRadius: 8,
-            },
-            android: {
-                elevation: 2,
-            },
-        }),
-    },
-    googleLogo: {
-        width: 20,
-        height: 20,
-        borderRadius: 2,
-        backgroundColor: '#4285F4',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    googleLogoText: {
-        color: '#FFFFFF',
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    googleButtonText: {
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: '600',
-        color: '#374151',
     },
-    // Links
+    // Secondary Actions
+    secondaryActions: {
+        marginTop: 24,
+        alignItems: 'center',
+    },
     linkContainer: {
-        marginTop: 28,
+        paddingVertical: 8,
     },
     link: {
-        fontSize: 16,
-        color: '#111827',
+        fontSize: 15,
+        fontWeight: '500',
         textAlign: 'center',
-        fontWeight: '600',
     },
     resendContainer: {
-        marginTop: 16,
+        marginTop: 12,
+        paddingVertical: 8,
     },
     resendLink: {
-        fontSize: 15,
-        color: '#6b7280',
+        fontSize: 14,
         textAlign: 'center',
-        fontWeight: '500',
+        fontWeight: '400',
     },
-    email: {
-        fontWeight: '700',
+    reviewHint: {
+        marginTop: 16,
+        fontSize: 13,
+        textAlign: 'center',
+        lineHeight: 18,
     },
     // Privacy
     privacyText: {
         fontSize: 13,
         textAlign: 'center',
-        marginTop: 32,
+        marginTop: 28,
         lineHeight: 20,
     },
     privacyLink: {
-        fontWeight: '600',
+        fontWeight: '500',
     },
 });
+

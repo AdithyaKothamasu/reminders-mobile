@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "reminders-mobile",
-    "slug": "reminders-mobile",
+    "slug": "reminders-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,7 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.reminders.mobile"
+      "bundleIdentifier": "com.reminders.mobile",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -47,6 +50,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ebe5a48b-8c9d-42f6-852f-7521a3a20e67"
+      }
+    },
+    "owner": "sharathchennas-organization"
   }
 }

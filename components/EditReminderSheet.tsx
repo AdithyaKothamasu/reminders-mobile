@@ -329,6 +329,8 @@ export function EditReminderSheet({ visible, reminder, onClose, onSave, onDelete
                     value={title}
                     onChangeText={setTitle}
                     selectionColor={colors.tint}
+                    multiline
+                    scrollEnabled={false}
                 />
 
                 {/* Notes Input */}

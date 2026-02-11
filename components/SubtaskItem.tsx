@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+    NativeSyntheticEvent,
     Pressable,
     StyleSheet,
     Text,
     TextInput,
+    TextInputFocusEventData,
     View,
 } from 'react-native';
 import Animated, {
@@ -24,6 +26,7 @@ interface SubtaskItemProps {
     onToggle: () => void;
     onDelete: () => void;
     onUpdate?: (title: string) => void;
+    onInputFocus?: (event: NativeSyntheticEvent<TextInputFocusEventData>) => void;
     isEditable?: boolean;
 }
 
@@ -33,6 +36,7 @@ export function SubtaskItem({
     onToggle,
     onDelete,
     onUpdate,
+    onInputFocus,
     isEditable = true,
 }: SubtaskItemProps) {
     const colorScheme = useColorScheme();
@@ -127,6 +131,7 @@ export function SubtaskItem({
                     onChangeText={setEditedTitle}
                     onSubmitEditing={handleSubmitEdit}
                     onBlur={handleSubmitEdit}
+                    onFocus={onInputFocus}
                     returnKeyType="done"
                     autoFocus
                     selectionColor={colors.success}

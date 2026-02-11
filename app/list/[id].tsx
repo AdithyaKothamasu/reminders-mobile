@@ -91,7 +91,6 @@ function TimelineReminderItem({
                         styles.reminderTitle,
                         isCompleted && styles.reminderTitleCompleted,
                     ]}
-                    numberOfLines={1}
                 >
                     {reminder.title}
                 </Text>
