@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import {
     Dimensions,
+    Image,
     Platform,
     StyleSheet,
     Text,
@@ -240,9 +241,10 @@ export default function WelcomeScreen() {
                 style={[styles.navbar, { paddingTop: insets.top + 12 }]}
             >
                 <View style={styles.logoContainer}>
-                    <View style={[styles.logoIcon, { backgroundColor: colors.white }]}>
-                        <Ionicons name="checkmark-sharp" size={18} color={isDark ? '#000' : '#FFF'} />
-                    </View>
+                    <Image
+                        source={require('../../assets/images/mono-logo.png')}
+                        style={styles.logoImage}
+                    />
                     <Text style={[styles.logoText, { color: colors.textPrimary }]}>Mono</Text>
                 </View>
                 <TouchableOpacity onPress={handleLogin} activeOpacity={0.7}>
@@ -334,17 +336,12 @@ export default function WelcomeScreen() {
                     </Animated.View>
                 </AnimatedTouchable>
 
-                {/* Social Proof */}
-                <View style={styles.socialProof}>
-                    <View style={styles.proofItem}>
-                        <Ionicons name="star" size={14} color={colors.textMuted} />
-                        <Text style={[styles.proofText, { color: colors.textMuted }]}>4.9 App Store</Text>
-                    </View>
-                    <View style={[styles.proofDivider, { backgroundColor: colors.textMuted }]} />
-                    <View style={styles.proofItem}>
-                        <Ionicons name="people" size={14} color={colors.textMuted} />
-                        <Text style={[styles.proofText, { color: colors.textMuted }]}>1M+ Users</Text>
-                    </View>
+                {/* Sync tagline */}
+                <View style={styles.syncTagline}>
+                    <Ionicons name="cloud-done-outline" size={14} color={colors.textMuted} />
+                    <Text style={[styles.syncText, { color: colors.textMuted }]}>
+                        Syncs instantly across unlimited devices
+                    </Text>
                 </View>
             </Animated.View>
         </Animated.View>
@@ -533,13 +530,10 @@ const styles = StyleSheet.create({
         gap: 8,
         opacity: 0.9,
     },
-    logoIcon: {
-        width: 32,
-        height: 32,
-        backgroundColor: COLORS.white,
-        borderRadius: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
+    logoImage: {
+        width: 40,
+        height: 40,
+        borderRadius: 8,
     },
     logoText: {
         fontSize: 18,
@@ -848,27 +842,16 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#000',
     },
-    socialProof: {
+    syncTagline: {
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        gap: 24,
+        gap: 8,
         marginTop: 24,
     },
-    proofItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    proofText: {
+    syncText: {
         fontSize: 12,
         fontWeight: '500',
         color: COLORS.textMuted,
-    },
-    proofDivider: {
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: '#404040',
     },
 });
