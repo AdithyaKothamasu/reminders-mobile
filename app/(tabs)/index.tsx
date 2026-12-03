@@ -294,6 +294,15 @@ export default function RemindersScreen() {
         <View style={styles.headerTop}>
           <HapticTouchable
             style={styles.settingsButton}
+            onPress={() => router.push('/(tabs)/do-later')}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open Do Later list"
+          >
+            <Ionicons name="bookmark-outline" size={20} color={colors.textSecondary} />
+          </HapticTouchable>
+          <HapticTouchable
+            style={styles.settingsButton}
             onPress={handleSettingsPress}
             activeOpacity={0.7}
             accessibilityRole="button"
@@ -463,11 +472,12 @@ const styles = StyleSheet.create({
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 4,
     marginBottom: 8,
   },
   settingsButton: {
     padding: 8,
-    marginRight: -8,
   },
   headerTitleRow: {
     flexDirection: 'row',

@@ -14,6 +14,8 @@ import { DockSettingsProvider } from '../hooks/useDockSettings';
 import { useNotificationActions } from '../hooks/useNotificationActions';
 import { ThemeSettingsProvider, useThemeSettings } from '../hooks/useThemeSettings';
 import { ToastProvider } from '../hooks/useToast';
+import { setupDoLaterNotificationCategory, setupDeviceActivityListener, startAppMonitoring } from '../lib/do-later-monitor';
+import { isDoLaterMonitoringEnabled, getFamilyActivitySelection } from '../lib/do-later-settings';
 import { requestNotificationPermissions } from '../lib/notifications';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
@@ -65,10 +67,29 @@ function InitialLayout() {
     async function initNotifications() {
       const granted = await requestNotificationPermissions();
       console.log('🔔 Notification permissions:', granted ? 'granted' : 'denied');
+
+      // Set up Do Later notification category
+      await setupDoLaterNotificationCategory();
+
+      // If Do Later monitoring is enabled, start it
+      const doLaterEnabled = await isDoLaterMonitoringEnabled();
+      if (doLaterEnabled) {
+        const selection = await getFamilyActivitySelection();
+        if (selection) {
+          await startAppMonitoring(selection);
+        }
+      }
+
       notificationsInitialized.current = true;
     }
 
     initNotifications();
+
+    // Set up DeviceActivity event listener for Do Later nudges
+    const cleanupListener = setupDeviceActivityListener();
+    return () => {
+      cleanupListener?.();
+    };
   }, [isAuthenticated]);
 
   // Handle protected routes

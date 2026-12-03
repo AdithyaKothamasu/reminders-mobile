@@ -23,6 +23,7 @@ import { LoadingDots } from '../../components/ui/LoadingDots';
 import { Colors } from '../../constants/Colors';
 import { useColorScheme } from '../../hooks/use-color-scheme';
 import { useDockSettings } from '../../hooks/useDockSettings';
+import { useDoLaterMonitoring } from '../../hooks/useDoLater';
 import { useThemeSettings } from '../../hooks/useThemeSettings';
 import { ENTITLEMENT_ID } from '../../lib/revenuecat';
 import type { ThemePreference } from '../../lib/theme-settings';
@@ -45,6 +46,12 @@ export default function SettingsScreen() {
     const [showPaywall, setShowPaywall] = useState(false);
     const [showCustomerCenter, setShowCustomerCenter] = useState(false);
     const [showSnoozeSettings, setShowSnoozeSettings] = useState(false);
+    const {
+        isEnabled: doLaterEnabled,
+        toggleMonitoring: toggleDoLaterMonitoring,
+        requestAuthorization: requestDoLaterAuth,
+        authStatus: doLaterAuthStatus,
+    } = useDoLaterMonitoring();
 
     const themeOptions: { label: string; value: ThemePreference; icon: string }[] = [
         { label: 'Light', value: 'light', icon: 'sunny' },
@@ -268,6 +275,72 @@ export default function SettingsScreen() {
                             thumbColor={isDark && showTagsInDock ? '#18181b' : '#FFFFFF'}
                         />
                     </View>
+                </View>
+
+                {/* Do Later Section */}
+                <Text style={[styles.sectionHeader, { color: colors.textTertiary }]}>DO LATER</Text>
+                <View style={[styles.section, {
+                    backgroundColor: isDark
+                        ? (Platform.OS === 'ios' ? 'rgba(28,28,30,0.8)' : colors.cardBackground)
+                        : (Platform.OS === 'ios' ? 'rgba(255,255,255,0.8)' : '#FFFFFF'),
+                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                }]}>
+                    <View style={styles.row}>
+                        <View style={[styles.iconContainer, { backgroundColor: '#f59e0b' }]}>
+                            <Ionicons name="bookmark" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>App Nudges</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                                Notify when you open distracting apps
+                            </Text>
+                        </View>
+                        <Switch
+                            value={doLaterEnabled}
+                            onValueChange={async (value) => {
+                                if (value) {
+                                    const status = await requestDoLaterAuth();
+                                    if (status === 'authorized') {
+                                        await toggleDoLaterMonitoring(true);
+                                    } else {
+                                        Alert.alert(
+                                            'Screen Time Access Required',
+                                            'To monitor app usage, please grant Screen Time access in Settings.',
+                                            [{ text: 'OK' }]
+                                        );
+                                    }
+                                } else {
+                                    await toggleDoLaterMonitoring(false);
+                                }
+                            }}
+                            trackColor={{
+                                false: isDark ? '#38383A' : '#e5e7eb',
+                                true: isDark ? '#FFFFFF' : '#18181b',
+                            }}
+                            thumbColor={isDark && doLaterEnabled ? '#18181b' : '#FFFFFF'}
+                        />
+                    </View>
+
+                    <View style={[styles.separator, { backgroundColor: colors.separator }]} />
+
+                    <HapticTouchable
+                        style={styles.row}
+                        onPress={() => router.push('/(tabs)/do-later')}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open Do Later list"
+                    >
+                        <View style={[styles.iconContainer, { backgroundColor: '#06b6d4' }]}>
+                            <Ionicons name="list" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.rowContent}>
+                            <Text style={[styles.rowText, { color: colors.text }]}>My Do Later List</Text>
+                            <Text style={[styles.rowSubtext, { color: colors.textSecondary }]}>
+                                Manage saved items
+                            </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+                    </HapticTouchable>
                 </View>
 
                 {/* Support Section */}
